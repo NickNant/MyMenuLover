@@ -1,0 +1,463 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สั่งอาหาร &amp; ชำระเงิน — พอใจ คาเฟ่</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="89e7d46fa5af19d7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1E6F43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F2DF',
+        'on-success-container': '#0B3D22',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142450',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2B3A67',
+        'light-on-primary-container': '#96A5D9',
+        'light-secondary': '#AE2F26',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD6859',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#362300',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#523700',
+        'light-on-tertiary-container': '#C8A061',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FA',
+        'light-on-background': '#191C1D',
+        'light-surface': '#F8F9FA',
+        'light-surface-dim': '#D9DADB',
+        'light-surface-bright': '#F8F9FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F5',
+        'light-surface-container': '#EDEEEF',
+        'light-surface-container-high': '#E7E8E9',
+        'light-surface-container-highest': '#E1E3E4',
+        'light-on-surface': '#191C1D',
+        'light-surface-variant': '#E2E1EC',
+        'light-on-surface-variant': '#45464F',
+        'light-outline': '#757680',
+        'light-outline-variant': '#C5C6D0',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F2',
+        'light-inverse-primary': '#B6C5FB',
+        'dark-primary': '#B6C5FB',
+        'dark-on-primary': '#1F2E5A',
+        'dark-primary-container': '#2B3A67',
+        'dark-on-primary-container': '#96A5D9',
+        'dark-secondary': '#FFB4AA',
+        'dark-on-secondary': '#690003',
+        'dark-secondary-container': '#8D1611',
+        'dark-on-secondary-container': '#FF9A8D',
+        'dark-tertiary': '#EAC07D',
+        'dark-on-tertiary': '#432C00',
+        'dark-tertiary-container': '#523700',
+        'dark-on-tertiary-container': '#C8A061',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E3E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#373A3B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1D',
+        'dark-surface-container': '#1D2021',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#323536',
+        'dark-on-surface': '#E1E3E4',
+        'dark-surface-variant': '#45464F',
+        'dark-on-surface-variant': '#C5C6D0',
+        'dark-outline': '#8F909A',
+        'dark-outline-variant': '#45464F',
+        'dark-inverse-surface': '#E1E3E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#4E5D8C',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif Thai"', 'sans-serif'],
+        'headline': ['"Noto Sans Thai"', 'sans-serif'],
+        'title': ['"Noto Sans Thai"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen max-w-md md:max-w-3xl mx-auto bg-light-surface flex flex-col relative pb-28">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-10 h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">qr_code_scanner</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-title-lg text-light-on-surface" data-design-text-token="title-lg">พอใจ คาเฟ่</h1>
+          <p class="font-mono text-label-sm text-light-primary tabular-nums" data-design-text-token="label-sm">โต๊ะ 04 • สแกน QR สั่งอาหาร</p>
+        </div>
+      </div>
+      <button id="open-qr-pay-top" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_2</span>
+        <span class="text-label-sm" data-design-text-token="label-sm">ชำระเงิน</span>
+      </button>
+    </header>
+
+    <!-- Table Welcome Banner -->
+    <section class="px-gutter-md pt-gutter-md pb-gutter-sm">
+      <div class="rounded-md bg-light-primary text-light-on-primary p-gutter-md flex items-center justify-between gap-gutter-md">
+        <div>
+          <p class="text-label-sm text-light-on-primary-container" data-design-text-token="label-sm">ยินดีต้อนรับสู่โต๊ะ 04</p>
+          <h2 class="font-display text-display-lg-mobile text-light-on-primary text-balance" data-design-text-token="display-lg-mobile">เลือกเมนูจานโปรด</h2>
+          <p class="text-body-md text-light-on-primary-container mt-gutter-xs" data-design-text-token="body-md">ปรุงสดใหม่ทุกจาน • ส่งตรงเข้าครัวทันที</p>
+        </div>
+        <span class="material-symbols-outlined text-display-lg text-light-on-primary-container shrink-0" aria-hidden="true">restaurant_menu</span>
+      </div>
+    </section>
+
+    <!-- Category Filter Chips -->
+    <nav aria-label="หมวดหมู่อาหาร" class="sticky top-16 z-10 bg-light-surface border-b border-light-outline-variant px-gutter-md py-gutter-sm overflow-x-auto">
+      <div id="category-chips" class="flex items-center gap-gutter-sm w-max">
+        <button data-cat="ทั้งหมด" data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">ทั้งหมด</span>
+        </button>
+        <button data-cat="ผัด" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">ผัด</span>
+        </button>
+        <button data-cat="ทอด" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">ทอด</span>
+        </button>
+        <button data-cat="ต้ม" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">ต้ม</span>
+        </button>
+        <button data-cat="ยำ" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">ยำ</span>
+        </button>
+        <button data-cat="เครื่องดื่ม" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+          <span class="text-label-lg" data-design-text-token="label-lg">เครื่องดื่ม</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Menu List -->
+    <main class="px-gutter-md pt-gutter-md flex-1">
+      <div class="flex items-center justify-between mb-gutter-sm">
+        <h2 id="menu-section-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">เมนูแนะนำทั้งหมด</h2>
+        <span id="menu-count" class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">6 รายการ</span>
+      </div>
+
+      <div id="menu-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm md:gap-gutter-md">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Order Sent Status Banner (shown after sending order) -->
+      <section id="order-sent-banner" hidden class="mt-gutter-md rounded-md bg-success-container text-on-success-container p-gutter-md border border-light-outline-variant flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">check_circle</span>
+        <div class="flex-1">
+          <p class="text-title-md" data-design-text-token="title-md">ส่งออเดอร์เข้าครัวเรียบร้อยแล้ว</p>
+          <p class="text-body-md mt-gutter-xs" data-design-text-token="body-md">เลขออเดอร์ #ORD-1045 • ห้องครัวกำลังจัดเตรียมอาหารให้โต๊ะ 04</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Cart & Payment Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 max-w-md md:max-w-3xl mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm shadow-lg">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div>
+          <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">
+            รวม <span id="cart-count" class="font-mono tabular-nums">2</span> รายการ
+          </p>
+          <p id="cart-total" class="font-mono text-title-lg text-light-on-surface tabular-nums" data-design-text-token="title-lg">฿285</p>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <button id="send-kitchen-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">skillet</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">ส่งเข้าครัว</span>
+          </button>
+          <button id="open-qr-pay-bottom" data-component-id="button-accent" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-secondary text-light-on-secondary hover:opacity-90 transition-opacity duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_2</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">จ่าย QR</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- PromptPay QR Payment Modal -->
+    <dialog id="qr-payment-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="qr-modal-title" aria-describedby="qr-modal-desc" class="rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant p-gutter-lg max-w-sm w-[92%] shadow-xl backdrop:bg-light-inverse-surface/60">
+      <header class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <div>
+          <h2 id="qr-modal-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">สแกน QR ชำระเงิน</h2>
+          <p id="qr-modal-desc" class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">พร้อมเพย์ (PromptPay) • โต๊ะ 04</p>
+        </div>
+        <button id="close-qr-modal" type="button" aria-label="ปิดหน้าต่าง" class="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div id="qr-payment-body" class="flex flex-col items-center gap-gutter-md mb-gutter-lg">
+        <!-- PromptPay Header Badge -->
+        <div class="w-full rounded bg-light-primary text-light-on-primary py-gutter-xs px-gutter-md text-center">
+          <span class="text-label-lg" data-design-text-token="label-lg">Thai QR Payment • พอใจ คาเฟ่</span>
+        </div>
+
+        <!-- Crisp SVG QR Code -->
+        <div class="p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant">
+          <svg width="168" height="168" viewBox="0 0 168 168" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR Code ชำระเงินพร้อมเพย์">
+            <rect width="168" height="168" fill="#FFFFFF"></rect>
+            <rect x="12" y="12" width="42" height="42" stroke="#142450" stroke-width="6"></rect>
+            <rect x="24" y="24" width="18" height="18" fill="#142450"></rect>
+            <rect x="114" y="12" width="42" height="42" stroke="#142450" stroke-width="6"></rect>
+            <rect x="126" y="24" width="18" height="18" fill="#142450"></rect>
+            <rect x="12" y="114" width="42" height="42" stroke="#142450" stroke-width="6"></rect>
+            <rect x="24" y="126" width="18" height="18" fill="#142450"></rect>
+            <rect x="66" y="14" width="10" height="10" fill="#142450"></rect>
+            <rect x="82" y="14" width="10" height="10" fill="#142450"></rect>
+            <rect x="66" y="30" width="10" height="10" fill="#142450"></rect>
+            <rect x="92" y="30" width="10" height="10" fill="#142450"></rect>
+            <rect x="14" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="30" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="46" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="66" y="66" width="36" height="36" rx="4" fill="#AE2F26"></rect>
+            <rect x="76" y="76" width="16" height="16" fill="#FFFFFF"></rect>
+            <rect x="114" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="130" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="146" y="66" width="10" height="10" fill="#142450"></rect>
+            <rect x="14" y="82" width="10" height="10" fill="#142450"></rect>
+            <rect x="46" y="82" width="10" height="10" fill="#142450"></rect>
+            <rect x="114" y="82" width="10" height="10" fill="#142450"></rect>
+            <rect x="146" y="82" width="10" height="10" fill="#142450"></rect>
+            <rect x="66" y="114" width="10" height="10" fill="#142450"></rect>
+            <rect x="82" y="114" width="10" height="10" fill="#142450"></rect>
+            <rect x="98" y="114" width="10" height="10" fill="#142450"></rect>
+            <rect x="114" y="114" width="10" height="10" fill="#142450"></rect>
+            <rect x="130" y="114" width="26" height="10" fill="#142450"></rect>
+            <rect x="66" y="130" width="10" height="26" fill="#142450"></rect>
+            <rect x="82" y="130" width="26" height="10" fill="#142450"></rect>
+            <rect x="114" y="130" width="10" height="26" fill="#142450"></rect>
+            <rect x="138" y="130" width="18" height="26" fill="#142450"></rect>
+            <rect x="82" y="146" width="26" height="10" fill="#142450"></rect>
+          </svg>
+        </div>
+
+        <div class="w-full rounded bg-light-surface-container-low p-gutter-sm flex items-center justify-between">
+          <span class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">ยอดที่ต้องชำระ</span>
+          <span id="modal-total-amount" class="font-mono text-headline-md text-light-secondary tabular-nums" data-design-text-token="headline-md">฿285</span>
+        </div>
+
+        <div id="qr-paid-state" hidden class="w-full rounded bg-success-container text-on-success-container p-gutter-sm flex items-center justify-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified</span>
+          <span class="text-label-lg" data-design-text-token="label-lg">ชำระเงินสำเร็จ ขอบคุณที่ใช้บริการครับ</span>
+        </div>
+      </div>
+
+      <footer class="flex items-center justify-end gap-gutter-sm">
+        <button id="cancel-qr-btn" type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface text-label-lg">
+          <span data-design-text-token="label-lg">ปิด</span>
+        </button>
+        <button id="confirm-qr-paid-btn" type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary text-label-lg">
+          <span data-design-text-token="label-lg">แจ้งโอนเงินแล้ว</span>
+        </button>
+      </footer>
+    </dialog>
+  </div>
+
+  <script data-stitch-original-script="72b0b602ef695ce2===../../images/dish_pad_thai.jpg|||b477a73890ce9d70===../../images/dish_kaprao.jpg|||9d6fa45f0a4f1514===../../images/dish_khao_pad_pu.jpg|||d95953bf5197513d===../../images/dish_fried_chicken.jpg|||9ee76c58e76122d5===../../images/dish_moo_tod.jpg|||54a682dcce380ea9===../../images/dish_tom_yum.jpg|||ce7421a94c726fd2===../../images/dish_tom_kha_gai.jpg|||3a4f1fdb63e66ed4===../../images/dish_yum_woon_sen.jpg|||9ea79ee6032d0172===../../images/dish_larb_moo.jpg|||8fad12b1220a8494===../../images/dish_som_tum.jpg|||c3bdcbfc23a8ab34===../../images/dish_thai_tea.jpg|||dd13244163ce5ff2===../../images/dish_matcha_latte.jpg|||614a43fbb346a4e1===../../images/drink_ice.jpg|||ed7599e370d1a8c2===../../images/drink_pepsi.jpg|||b73df3fd40cb3f83===../../images/drink_fanta_red.jpg|||458281f0cfa1ba5b===../../images/drink_fanta_green.jpg|||db923a54a63e098a===../../images/drink_sprite.jpg">
+    const menuItems = [
+      { id: 1, name: "ผัดไทยกุ้งสด", category: "ผัด", desc: "เส้นจันท์เหนียวนุ่ม กุ้งแม่น้ำสด ซอสมะขามสูตรร้าน", price: 120, img: "https://lh3.googleusercontent.com/aida/ALJJyrANwZPV51sOy-0nDnhJd_CHJO6eweuI4t017wjaXU2rcFaOI4JcwS9svy6kyltOs5Q2xzPmyfzzO0DDa6jQYhSJg0w0MDsTQzJzUvxfNKZW4Kd50fpBlSSvt02whr--2HgD75n4SxNLnjzjonFYB7tsfzJBuCu1_WXhAV8_p3mIxR_dkzpirULlsXi5hPyY_PJlctrXUf3gtSkNe5Vr5KP5IPZI9VXv8bN0258wdEwYda_atWsDGXCM", qty: 1 },
+      { id: 2, name: "ผัดกะเพราหมูสับไข่ดาว", category: "ผัด", desc: "กะเพราแท้คั่วพริกแห้งหอมกรุ่น เสิร์ฟพร้อมข้าวหอมมะลิ", price: 85, img: "https://lh3.googleusercontent.com/aida/ALJJyrBulZ65fel1b7BQPJRLSfIwCSWthe4kiUdkRgQhOhl6-CsDtl9GDCea76coiE361c8LQWcNs18MYqG-jvjdXxF4i8WwgjzzIFAxtQwPIZcSoOVg9Vbwxjz1yoBBT2UrusDemUGBWO5jLX6OZAkRNa57zIQNtmrYlamDuSMoREvq7OCFHq4trtSaDUm9CA49MREiM2bhO999QFQfd6ooqjQzYBU-x9e1IfrzOd1SkaqpRGkMqmeq", qty: 0 },
+      { id: 3, name: "ข้าวผัดปู", category: "ผัด", desc: "เนื้อปูก้อนสดผัดข้าวหอมมะลิเรียงเม็ด หอมกลิ่นกระทะ", price: 145, img: "https://lh3.googleusercontent.com/aida/ALJJyrCTjn5QaG5JRk-WNZaL999DGB5FjTDuhemmADRTrxV2IgJGPOpVEyVL_-oil9RDvZE2vGjlkXF46bMWVRBX-top5YHgx5g4FyV4imtYDs5VeThX-f845yo9j0CMtUax53gNI6dTAeMTbDqjOjqWN1k7tyuKoxwEGzylmGsAFIZfXHL1XaenWUsIxaQEOPYGmOlmPlkDdkoaeNLkL-EbTft4MLWDF5OoW7GUK23Oz97XYq6E98Z1qfcWr5TI", qty: 0 },
+      { id: 4, name: "ปีกไก่ทอดน้ำปลา", category: "ทอด", desc: "หมักน้ำปลาแท้ทอดกรอบนอกนุ่มใน เสิร์ฟพร้อมน้ำจิ้มแจ่ว", price: 110, img: "https://lh3.googleusercontent.com/aida/ALJJyrCsGix8Q1YOavJ2e2xoxZLYUakPNeutGfzA2rQjJWuAVhoQTK3w-uNzvk8-uWSV9FpCPUEU1ti_cgXhefpE1TBG16vfi7hDculBNX4EERUHM4E6aC0YsmyWHe7b9693CXKFvgt_vMcZnp2MQO_uBhma2DELA8sRO6RzwM9iQxl1ZS1rywoFA304U8xM9y5Vlo-PRy0NFy9rKaiSKqZYPQ1XSOjEIuDw-aphgJRB0Eg4-hN-41-6n4ry8WpnUg", qty: 0 },
+      { id: 5, name: "หมูสามชั้นทอดน้ำปลา", category: "ทอด", desc: "สามชั้นคัดพิเศษทอดกรอบกำลังดี จิ้มแจ่วรสเด็ด", price: 130, img: "https://lh3.googleusercontent.com/aida/ALJJyrB4pHZVJih3rik3Vwv1slaT2JL4d7HytNc0sKIX-BIqQACD0jxfT1hLth-BtstaPLrgwLdlMRJzQbMwpuk9KWdMzW9_2J8udIimczik3zUgtcvSb4PRcccfS5BmL_S8x3DGxc-biGHAB8xKGCzLvIVgsSK2fPde6wkCtjKyphgQGu1sSRd36kSTXafqWEuAtPrUdxzDQWZGrJz1eZ77PWfGVaaWu0hMYuFu_g0gdDoiJ6gf9iFQKA", qty: 0 },
+      { id: 6, name: "ต้มยำกุ้งน้ำข้น", category: "ต้ม", desc: "เครื่องต้มยำสดจัดจ้าน กุ้งแม่น้ำตัวโต รสกลมกล่อม", price: 165, img: "https://lh3.googleusercontent.com/aida/ALJJyrDUt6hCaUmQrlMYCECTLV1NVRFd6LmL20X5jtzOOHXB8Ek7vyLs5Syukjxxk4evrwHDN-sYmBmRAe7-ZirTyZjHXNQzhxUU_hy9X_NLhrrjFugQHqp7Kltswx1YoghkPXo1uBTfu-8NoxlMBbKeNdemzdMJlah7svMRMH2l2g98q5qiMnRRh8R5c_mcL0a8Mgy3IiEJr-rP9NOjJ57IcePClEXLxdRvt6ptdQ2SM_MVtJQLpJGX", qty: 1 },
+      { id: 7, name: "ต้มข่าไก่", category: "ต้ม", desc: "กะทิสดหอมข่าอ่อนและตะไคร้ อกไก่นุ่มละมุนลิ้น", price: 135, img: "https://lh3.googleusercontent.com/aida/ALJJyrDYiqjMID3X_JFkJ99bUl2UQHvHqyt1Xxp7V_wLeOz7sZKYRiogz60xzaSYLmESitDtL0XopqFPXa35YXmnp-R9fZbq43xma18WvJRczSZ42Vs8_mz2hWGCl3jOsWGlUzFhC27ThXndXfg2okaXtLEpm52-_cPd9BvXeGDCaT1KHyAHpTohxDXzVoQzm2L75ZJ87_EOJNmIj9ROm1mWrwBGe6B4MModzEPsltliXUe9okS64WsZY0PceyHl", qty: 0 },
+      { id: 8, name: "ยำวุ้นเส้นทะเล", category: "ยำ", desc: "วุ้นเส้นเหนียวนุ่ม กุ้ง ปลาหมึก น้ำยำมะนาวสดรสแซ่บ", price: 135, img: "https://lh3.googleusercontent.com/aida/ALJJyrBWiYmYj61E91feJnQJG8LGuwk2ZTW5ZEKmN5eGHKPZPen2m_PvtH0illAtFqtkasDM0KCF6o6k-PSsbRIkpUAYNf8Gfd-vNSqO--NgK4yRdqNX3B1I-Q9tlNdGfr2nxzGJIfFrcFfRycNzuhrfCBh3bb6elJHyTCZqXBANrYCzG7NOLcuOBn16jdLBKSweyloIoGI5cw3PT8JhxY1zpKtLImHEaY9YCvkGJkPwo6AYxJ8EHmRKVnnIfSKWfg", qty: 0 },
+      { id: 9, name: "ลาบหมูคั่ว", category: "ยำ", desc: "ข้าวคั่วหอมใหม่ พริกป่นคั่วเอง คลุกเคล้าใบสะระแหน่", price: 115, img: "https://lh3.googleusercontent.com/aida/ALJJyrC3IY36ADu5ndqk8mmm6mNlmXYNsPyoHwBRDRCKMuMrFiNK_jiAY-wCkhI5KH9oJitQJuVZDGdH6WwPFgne-94r7ijYJZb1Y3GrF2939RePKXT6QS-umCWuZymeMkhJov1yylJpoV1EY9zbQ68UWxZVqLIZWsS39mOx9C-kIhIVnRxvJgcIBW1gqHpz0fYgP8Dc3PyC_otF95rZetqOXJUgThwo39245FOTaaYmqj9BPyiKN2X_31S7", qty: 0 },
+      { id: 10, name: "ส้มตำไทยไข่เค็ม", category: "ยำ", desc: "มะละกอสดกรอบ ไข่เค็มมันกำลังดี ถั่วลิสงคั่วใหม่", price: 95, img: "https://lh3.googleusercontent.com/aida/ALJJyrBXNJWBaBV9LfVfDgc7ERylyycj2zxbC_V7drZC2VVYzDFqTikof1_Mi8htFfVrIT5GGLNdggt1d5CTBcF-v7O6I_i1wM-3dCOjxsIeLYGrQfy6BiclOA13jsAnhHr4QOf07bB5JoZGpoK7JN-Zul-2yBIVBzuulLENZbNo0G7acO80BymANfsfXQ0isckNCotAjmKEyP87DefNSKLZ3zc2mjdu__OkZRp-I05l1SgSyOeFfaR_BA", qty: 0 },
+      { id: 11, name: "ชาไทยเย็น", category: "เครื่องดื่ม", desc: "ชาไทยชงสดเข้มข้น หอมมัน หวานกำลังดี", price: 55, img: "https://lh3.googleusercontent.com/aida/ALJJyrAZN5_Sieytq6BlN4lPpRbuoPvKBUJOpL1oyJx0GqFCUVzG0Ty46j3ZANfH19w95KUm_A9JNG0GCrK3xhDRGpQxpC_n6CN3mmJ7CEeJ9tUQz6m_8Q8PeuvOJIAN6kwgGTadh4vW6XNwJ5SfPsCCAt-qlqI5L1vtw18Dx90NgSuDWON3egp4_SFuZi5-h8FujhspJXWrr9kdsYuKX7nwnMUxfDV0EbwQle8PsvYsRJ3UZFo318Zk1x84", qty: 0 },
+      { id: 12, name: "มัทฉะลาเต้เย็น", category: "เครื่องดื่ม", desc: "ผงมัทฉะแท้นำเข้า ตีสดผสมนมสดเนื้อเนียนนุ่ม", price: 75, img: "https://lh3.googleusercontent.com/aida/ALJJyrCaMpLz9b4skHpBfF0BuPURfE-cICNFjd3AByTmukmvYJKMgVAUAwnmXR47Srz0_uCs560nfM4oek44WnrlAPJMGEf0itDlogmf11SbcgRm6Bgoddxyy6CC221nsobLqVFYlEMhCCKPk25Qz633GqO_1PmdsPBkFcHA1BKv8vEbiq3dSd8H6bfSYuF7d4VJ7wfLdxqxHfSCI9hfE6-kgi0JOMue3n19Uc-24TFXj900c-DGVx8PlB1tK4QgpQ", qty: 0 },
+      { id: 13, name: "น้ำแข็งเปล่า", category: "เครื่องดื่ม", desc: "น้ำแข็งหลอดสะอาด เสิร์ฟเต็มแก้วเย็นชื่นใจ", price: 3, img: "https://lh3.googleusercontent.com/aida/ALJJyrC9K-5vqbe0RtKFUYut32N_9ECGLPH_7irCNqWgcTX01upYj9h18KTxWRlBvIw5vUT0jZe4L7ScDTxrGXX8CmXPId5k_yVkhD-TbzrbBSzFzzvMFmd3360IUfT0DCQT9gFo3NNPftvXRmrZ4ig264ugraj34q2T0SYePhwMO_eCJUjtnNpzSZWsgeZIJ-rpqbmy_RWPIATeeeqnROvxU7jP4iA3p6R4nnszmY901BM2GxiREQ", qty: 0 },
+      { id: 14, name: "เป๊ปซี่", category: "เครื่องดื่ม", desc: "น้ำอัดลมเป๊ปซี่เย็นซ่าสดชื่น", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrA1ZW_DwXfG3c1F4-VEN6uTNGTIZrQ-xLG_Q67EpYHkiNVVNjFfj4JiOzg1-XHsHMkJIqqw9JzrOI1JkOO5ye5F2WgegExyAaWUPxqVwyv48ePN8lGakgeodxBGAA3MRq13dnLBMli9isf2ZTHm7LoUTdnAraYfdDVaR4gwGYsuTe_Wlk2x43-wvyDJhrHsmf6rua0AwP_OmONzsDfiy-9reJOWfd6PLrmkA5XWD6-oTv7GJpD1", qty: 0 },
+      { id: 15, name: "แฟนต้าน้ำแดง", category: "เครื่องดื่ม", desc: "แฟนต้าน้ำแดงกลิ่นสตรอว์เบอร์รี หวานหอมซ่า", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrA692iV7YIo-p6eBt3s2WMBOsBfpPV99W_16xoJbkVYndb9-9PZFJDL4q-sfHxJ5WbyupyZRnjY2E5R-dz-ZkuzqLVgNX-AdgnqMIkWCw0SSYUotlLo2jydm3dmwWJxlcxo5_UzwfVxpjFZkvClNbu9v6xwzzyqjYXbzGlWeMcf6Db_JtB88QLn4tnR7Zi-uKenN22ihPbufqSWM6TcwLcZtXkrRYlwntgGH0W8HhS5PzeHx3Yep_1PJMs", qty: 0 },
+      { id: 16, name: "น้ำเขียว", category: "เครื่องดื่ม", desc: "แฟนต้าน้ำเขียวกลิ่นครีมโซดา หวานเย็นชื่นใจ", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrCqxn4Cq-NlVZtq2Mh5DY5UIqqvXnvMm9dahwYhHQTVAjOVlZVhwghthxa9QojE4Ni_RyKl73zq4m65s5NO01GeGM-K_By0IaxqHb66Q_R691XAgfv87Kqtrn0jfQ8T6KGKk8uwRXBbtqqy7MnA5-U4T1is6O4HIiaK78GaEqVGBobo6-CXjpvLE0QfeFhOMuqU0LrpwQkPNTQAJg-zpX2c0qv1LINPe7ZI1D4j_Iwj_TECHCVMKf1WmIZG", qty: 0 },
+      { id: 17, name: "สไปรท์", category: "เครื่องดื่ม", desc: "น้ำอัดลมสไปรท์กลิ่นเลมอนไลม์ ใสซ่าสดชื่น", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrAjIhtD3GcKtMU1EzCgETOmkoKjQIl-AclI0o4EIkaE_Ek0H046P7kp-xSBuzqtnzG_GeqHZgqZPXMa-GZFd6RhtN9ceFAMEwuQwvOJsWd-FOyRboHQH9_oR2AqNGcY_KiiFTV9gAFE8HpeAoRK3vtKAudHEn7Jz9fSNumLRIuuM1VeVd3AJX_bsxRpKg4Nbu0ah6XSxO2E3iIJYoS0CPpRJmAKsN0LurlXIuYrMwVP4HMQ0ge3TA", qty: 0 }
+    ];
+
+    let activeCategory = "ทั้งหมด";
+    const menuListEl = document.getElementById("menu-list");
+    const menuCountEl = document.getElementById("menu-count");
+    const menuTitleEl = document.getElementById("menu-section-title");
+    const cartCountEl = document.getElementById("cart-count");
+    const cartTotalEl = document.getElementById("cart-total");
+    const modalTotalEl = document.getElementById("modal-total-amount");
+    const qrModal = document.getElementById("qr-payment-modal");
+    const qrPaidState = document.getElementById("qr-paid-state");
+    const orderSentBanner = document.getElementById("order-sent-banner");
+
+    function updateCartSummary() {
+      const totalQty = menuItems.reduce((sum, item) => sum + item.qty, 0);
+      const totalPrice = menuItems.reduce((sum, item) => sum + item.qty * item.price, 0);
+      cartCountEl.textContent = totalQty;
+      cartTotalEl.textContent = "฿" + totalPrice.toLocaleString("en-US");
+      modalTotalEl.textContent = "฿" + totalPrice.toLocaleString("en-US");
+    }
+
+    function renderMenu() {
+      const filtered = activeCategory === "ทั้งหมด"
+        ? menuItems
+        : menuItems.filter(i => i.category === activeCategory);
+
+      menuTitleEl.textContent = activeCategory === "ทั้งหมด" ? "เมนูแนะนำทั้งหมด" : "หมวด" + activeCategory;
+      menuCountEl.textContent = filtered.length + " รายการ";
+
+      menuListEl.innerHTML = filtered.map(item => `
+        <article
+          data-component-id="card-interactive-2"
+          data-component-type="card"
+          data-component-variant="interactive"
+          class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm flex items-center gap-gutter-md"
+        >
+          <img src="${item.img}" alt="${item.name}" class="w-20 h-20 rounded object-cover shrink-0 bg-light-surface-container">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-gutter-xs mb-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant text-label-sm" data-design-text-token="label-sm">${item.category}</span>
+            </div>
+            <h3 class="text-title-md text-light-on-surface" data-design-text-token="title-md">${item.name}</h3>
+            <p class="text-body-md text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">${item.desc}</p>
+            <div class="flex items-center justify-between gap-gutter-sm mt-gutter-sm">
+              <span class="font-mono text-mono-md text-light-secondary tabular-nums" data-design-text-token="mono-md">฿${item.price}</span>
+              <div class="flex items-center gap-gutter-xs">
+                ${item.qty > 0 ? `
+                  <button onclick="changeQty(${item.id}, -1)" type="button" aria-label="ลดจำนวน ${item.name}" class="w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container-low text-light-on-surface flex items-center justify-center hover:bg-light-surface-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+                  </button>
+                  <span class="font-mono text-label-lg text-light-on-surface w-6 text-center tabular-nums" data-design-text-token="label-lg">${item.qty}</span>
+                ` : ""}
+                <button onclick="changeQty(${item.id}, 1)" type="button" aria-label="เพิ่ม ${item.name}" class="w-8 h-8 rounded-full border border-light-outline-variant bg-light-surface-container text-light-on-surface flex items-center justify-center hover:bg-light-surface-container-high">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    window.changeQty = function(id, delta) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      item.qty = Math.max(0, item.qty + delta);
+      renderMenu();
+      updateCartSummary();
+    };
+
+    document.querySelectorAll(".cat-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeCategory = btn.getAttribute("data-cat");
+        document.querySelectorAll(".cat-chip").forEach(c => {
+          const isSelected = c.getAttribute("data-cat") === activeCategory;
+          c.setAttribute("aria-pressed", isSelected ? "true" : "false");
+          if (isSelected) {
+            c.className = "cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change";
+          } else {
+            c.className = "cat-chip inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change";
+          }
+        });
+        renderMenu();
+      });
+    });
+
+    document.getElementById("send-kitchen-btn").addEventListener("click", () => {
+      orderSentBanner.hidden = false;
+      orderSentBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    function openPaymentModal() {
+      qrPaidState.hidden = true;
+      qrModal.showModal();
+    }
+
+    document.getElementById("open-qr-pay-top").addEventListener("click", openPaymentModal);
+    document.getElementById("open-qr-pay-bottom").addEventListener("click", openPaymentModal);
+    document.getElementById("close-qr-modal").addEventListener("click", () => qrModal.close());
+    document.getElementById("cancel-qr-btn").addEventListener("click", () => qrModal.close());
+    document.getElementById("confirm-qr-paid-btn").addEventListener("click", () => {
+      qrPaidState.hidden = false;
+    });
+
+    renderMenu();
+    updateCartSummary();
+  </script>
+
+
+</body></html>

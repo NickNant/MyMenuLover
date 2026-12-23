@@ -1,0 +1,619 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการ QR Code ประจำโต๊ะ — พอใจ คาเฟ่</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="89e7d46fa5af19d7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1E6F43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F2DF',
+        'on-success-container': '#0B3D22',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142450',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2B3A67',
+        'light-on-primary-container': '#96A5D9',
+        'light-secondary': '#AE2F26',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD6859',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#362300',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#523700',
+        'light-on-tertiary-container': '#C8A061',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FA',
+        'light-on-background': '#191C1D',
+        'light-surface': '#F8F9FA',
+        'light-surface-dim': '#D9DADB',
+        'light-surface-bright': '#F8F9FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F5',
+        'light-surface-container': '#EDEEEF',
+        'light-surface-container-high': '#E7E8E9',
+        'light-surface-container-highest': '#E1E3E4',
+        'light-on-surface': '#191C1D',
+        'light-surface-variant': '#E2E1EC',
+        'light-on-surface-variant': '#45464F',
+        'light-outline': '#757680',
+        'light-outline-variant': '#C5C6D0',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F2',
+        'light-inverse-primary': '#B6C5FB',
+        'dark-primary': '#B6C5FB',
+        'dark-on-primary': '#1F2E5A',
+        'dark-primary-container': '#2B3A67',
+        'dark-on-primary-container': '#96A5D9',
+        'dark-secondary': '#FFB4AA',
+        'dark-on-secondary': '#690003',
+        'dark-secondary-container': '#8D1611',
+        'dark-on-secondary-container': '#FF9A8D',
+        'dark-tertiary': '#EAC07D',
+        'dark-on-tertiary': '#432C00',
+        'dark-tertiary-container': '#523700',
+        'dark-on-tertiary-container': '#C8A061',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E3E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#373A3B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1D',
+        'dark-surface-container': '#1D2021',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#323536',
+        'dark-on-surface': '#E1E3E4',
+        'dark-surface-variant': '#45464F',
+        'dark-on-surface-variant': '#C5C6D0',
+        'dark-outline': '#8F909A',
+        'dark-outline-variant': '#45464F',
+        'dark-inverse-surface': '#E1E3E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#4E5D8C',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif Thai"', 'sans-serif'],
+        'headline': ['"Noto Sans Thai"', 'sans-serif'],
+        'title': ['"Noto Sans Thai"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen max-w-md md:max-w-5xl mx-auto flex flex-col bg-light-surface">
+
+    <!-- Staff App Shell Header -->
+    <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md md:px-gutter-lg py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-10 h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">qr_code_2</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-title-lg text-light-on-surface" data-design-text-token="title-lg">จัดการ QR โต๊ะ</h1>
+          <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">พอใจ คาเฟ่ • สถานะโต๊ะ</p>
+        </div>
+      </div>
+
+      <button id="open-add-table-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_circle</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">เพิ่มโต๊ะ</span>
+      </button>
+    </header>
+
+    <main class="flex-1 p-gutter-md md:p-gutter-lg w-full flex flex-col gap-gutter-lg">
+
+      <!-- Visual Showcase & Zone Overview -->
+      <section class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+        <article class="md:col-span-7 h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col md:grid md:grid-cols-12">
+          <div class="md:col-span-5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwdfY9nKTbcTgIyt4OEm-hWY6pgY57lC8s_zbn2x58I8hHfsFXtfK6om5IxK0HjtfsArgfWUfqErll3Xp1wB6kvaHlRmXLzyBiIvt_oIm25yMhDMIooD0jTkLxc1T4-Wlf58ruFQdcJbn93q4xMdjIjXKQZP46Be0FjKFbh-5Ri0OJudOgrI_rpQG80Va5mC6CK1r2jy5BumlS7tq408EEvXf0ibVKUyr9hhSe4Fw6Jwk8p3A3qs3LKEaf" alt="ตัวอย่างป้ายตั้งโต๊ะ QR Code พอใจ คาเฟ่" class="w-full h-44 md:h-full object-cover bg-light-surface-container" data-stitch-original-src="c8e436a19fb1b0c8===../../images/table_qr_standee.jpg">
+          </div>
+          <div class="md:col-span-7 p-gutter-md flex flex-col justify-between gap-gutter-sm">
+            <div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary text-label-sm" data-design-text-token="label-sm">ป้าย QR มาตรฐานร้าน</span>
+              <h2 class="text-title-lg text-light-on-surface mt-gutter-sm" data-design-text-token="title-lg">ป้ายตั้งโต๊ะสแกนสั่งอาหาร &amp; ชำระเงิน</h2>
+              <p class="text-body-md text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">
+                แต่ละโต๊ะมีรหัส QR เฉพาะตัว เมื่อลูกค้าสแกนจะเชื่อมตรงเข้าสู่หน้าเมนูของโต๊ะนั้นและส่งออเดอร์เข้าครัวทันที
+              </p>
+            </div>
+            <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+              <div>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">โต๊ะทั้งหมด</p>
+                <p id="total-tables-stat" class="font-mono text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">8 โต๊ะ</p>
+              </div>
+              <div>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">กำลังใช้งาน</p>
+                <p id="active-tables-stat" class="font-mono text-title-md text-success tabular-nums" data-design-text-token="title-md">5 โต๊ะ</p>
+              </div>
+              <div>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">โต๊ะว่าง</p>
+                <p id="free-tables-stat" class="font-mono text-title-md text-light-primary tabular-nums" data-design-text-token="title-md">3 โต๊ะ</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="md:col-span-5 h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden flex flex-col">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQyv0wlhO9S9ii3iZ-nks2KY295nJzRKGuXRWuK74dlsKuV2j1ktteRxiowrdeu0ND6Y2AvlpDr2JMt-CdGMXFOqscdR4W9AjQazeua7bw7btTeJBUvyLm7JpAy40B1PJX4CZt4jQzKlkR4P9e92unkJOvMeGRTRMJD8pWfKMCDghqOeLzDGXvJvVFvfNj-MzGW2qmqzbnt5gjz30cSQ9jmO3T_Iiwax0EZXAUYepy68JA_HBxHCcId10" alt="บรรยากาศโซนที่นั่งร้านพอใจ คาเฟ่" class="w-full h-36 object-cover bg-light-surface-container" data-stitch-original-src="9f1deb5b277dad8b===../../images/cafe_dining_zone.jpg">
+          <div class="p-gutter-md flex-1 flex flex-col justify-between gap-gutter-sm">
+            <div>
+              <h2 class="text-title-md text-light-on-surface" data-design-text-token="title-md">ผังโซนที่นั่งภายในร้าน</h2>
+              <p class="text-body-md text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">
+                แบ่งเป็นโซนในร้าน (โต๊ะ 01–04), โซนสวน (โต๊ะ 05–06) และโซนบาร์ (โต๊ะ 07–08)
+              </p>
+            </div>
+            <div class="flex items-center justify-between text-label-sm text-light-primary">
+              <span data-design-text-token="label-sm">รองรับการสแกนพร้อมกันหลายเครื่องต่อโต๊ะ</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Zone Filter & Table QR Grid -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-sm">
+          <h2 class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">รายการ QR Code ประจำโต๊ะ</h2>
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button data-zone="ทั้งหมด" type="button" class="zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary text-label-lg"><span data-design-text-token="label-lg">ทั้งหมด</span></button>
+            <button data-zone="โซนในร้าน" type="button" class="zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">โซนในร้าน</span></button>
+            <button data-zone="โซนสวน" type="button" class="zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">โซนสวน</span></button>
+            <button data-zone="บาร์" type="button" class="zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">บาร์</span></button>
+          </div>
+        </div>
+
+        <div id="table-qr-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Preview Table QR Standee Modal -->
+    <dialog id="preview-qr-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="preview-qr-title" class="rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant p-gutter-lg max-w-sm w-[92%] shadow-xl backdrop:bg-light-inverse-surface/60">
+      <header class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <div>
+          <h2 id="preview-qr-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">ป้าย QR โต๊ะ 04</h2>
+          <p id="preview-qr-zone" class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">โซนในร้าน • 4 ที่นั่ง</p>
+        </div>
+        <button id="close-preview-modal" type="button" aria-label="ปิดหน้าต่าง" class="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low p-gutter-md flex flex-col items-center gap-gutter-sm mb-gutter-lg text-center">
+        <p class="font-display text-title-lg text-light-primary" data-design-text-token="title-lg">พอใจ คาเฟ่</p>
+        <div class="p-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant">
+          <svg width="144" height="144" viewBox="0 0 144 144" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR Code ประจำโต๊ะ">
+            <rect width="144" height="144" fill="#FFFFFF"></rect>
+            <rect x="10" y="10" width="36" height="36" stroke="#142450" stroke-width="5"></rect>
+            <rect x="20" y="20" width="16" height="16" fill="#142450"></rect>
+            <rect x="98" y="10" width="36" height="36" stroke="#142450" stroke-width="5"></rect>
+            <rect x="108" y="20" width="16" height="16" fill="#142450"></rect>
+            <rect x="10" y="98" width="36" height="36" stroke="#142450" stroke-width="5"></rect>
+            <rect x="20" y="108" width="16" height="16" fill="#142450"></rect>
+            <rect x="58" y="14" width="10" height="10" fill="#142450"></rect>
+            <rect x="74" y="14" width="10" height="10" fill="#142450"></rect>
+            <rect x="58" y="58" width="28" height="28" rx="4" fill="#AE2F26"></rect>
+            <rect x="66" y="66" width="12" height="12" fill="#FFFFFF"></rect>
+            <rect x="14" y="58" width="10" height="24" fill="#142450"></rect>
+            <rect x="32" y="58" width="10" height="10" fill="#142450"></rect>
+            <rect x="100" y="58" width="10" height="24" fill="#142450"></rect>
+            <rect x="120" y="58" width="12" height="12" fill="#142450"></rect>
+            <rect x="58" y="100" width="12" height="32" fill="#142450"></rect>
+            <rect x="78" y="100" width="24" height="10" fill="#142450"></rect>
+            <rect x="110" y="100" width="22" height="22" fill="#142450"></rect>
+            <rect x="78" y="120" width="22" height="12" fill="#142450"></rect>
+          </svg>
+        </div>
+        <p id="preview-qr-badge" class="font-mono text-title-md text-light-secondary tabular-nums" data-design-text-token="title-md">TABLE 04</p>
+        <p class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">สแกน QR เพื่อเปิดเมนูและสั่งอาหาร</p>
+        <p id="copy-link-feedback" hidden class="text-label-sm text-success" data-design-text-token="label-sm">คัดลอกลิงก์สั่งอาหารประจำโต๊ะแล้ว</p>
+      </div>
+
+      <footer class="flex items-center justify-end gap-gutter-sm">
+        <button id="close-preview-btn" type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface text-label-lg">
+          <span data-design-text-token="label-lg">ปิด</span>
+        </button>
+        <button id="copy-table-link-btn" type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary text-label-lg">
+          <span data-design-text-token="label-lg">คัดลอกลิงก์ QR</span>
+        </button>
+      </footer>
+    </dialog>
+
+    <!-- Add Table Modal -->
+    <dialog id="add-table-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="add-table-title" class="rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant p-gutter-lg max-w-md w-[92%] shadow-xl backdrop:bg-light-inverse-surface/60">
+      <header class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <div>
+          <h2 id="add-table-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">เพิ่มโต๊ะและสร้าง QR ใหม่</h2>
+          <p class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">ระบบจะสร้างรหัส QR เฉพาะโต๊ะให้อัตโนมัติ</p>
+        </div>
+        <button id="close-add-table-modal" type="button" aria-label="ปิดหน้าต่าง" class="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <form id="add-table-form" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="new-table-name" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">หมายเลข / ชื่อโต๊ะ</label>
+          <input id="new-table-name" type="text" required placeholder="เช่น โต๊ะ 09" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="new-table-zone" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">โซน</label>
+            <select id="new-table-zone" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+              <option value="โซนในร้าน">โซนในร้าน</option>
+              <option value="โซนสวน">โซนสวน</option>
+              <option value="บาร์">บาร์</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="new-table-seats" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">จำนวนที่นั่ง</label>
+            <input id="new-table-seats" type="number" min="1" value="4" required class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
+          <button id="cancel-add-table-btn" type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface text-label-lg">
+            <span data-design-text-token="label-lg">ยกเลิก</span>
+          </button>
+          <button type="submit" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary text-label-lg">
+            <span data-design-text-token="label-lg">สร้าง QR โต๊ะ</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- Table Current Order Modal -->
+    <dialog id="table-order-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="table-order-title" class="rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant p-gutter-lg max-w-md w-[92%] shadow-xl backdrop:bg-light-inverse-surface/60">
+      <header class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <div>
+          <h2 id="table-order-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">รายการอาหาร โต๊ะ 04</h2>
+          <p id="table-order-subtitle" class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">โซนในร้าน • กำลังทานอยู่</p>
+        </div>
+        <button id="close-order-modal" type="button" aria-label="ปิดหน้าต่าง" class="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div id="table-order-list" class="flex flex-col gap-gutter-sm mb-gutter-md">
+        <!-- Rendered by JS -->
+      </div>
+
+      <div class="rounded bg-light-surface-container-low p-gutter-sm flex items-center justify-between mb-gutter-lg">
+        <span class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">ยอดรวมปัจจุบัน</span>
+        <span id="table-order-total" class="font-mono text-headline-md text-light-secondary tabular-nums" data-design-text-token="headline-md">฿0</span>
+      </div>
+
+      <footer class="flex items-center justify-end gap-gutter-sm">
+        <button id="close-order-btn" type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary text-label-lg">
+          <span data-design-text-token="label-lg">ปิดหน้าต่าง</span>
+        </button>
+      </footer>
+    </dialog>
+
+  </div>
+
+  <script>
+    const tables = [
+      {
+        id: 1, name: "โต๊ะ 01", zone: "โซนในร้าน", seats: 4, status: "active", code: "TBL-01",
+        orders: [
+          { name: "ข้าวผัดปู", qty: 2, price: 145, status: "เสิร์ฟแล้ว" },
+          { name: "ต้มข่าไก่", qty: 1, price: 135, status: "เสิร์ฟแล้ว" },
+          { name: "เป๊ปซี่", qty: 2, price: 25, status: "เสิร์ฟแล้ว" },
+          { name: "น้ำแข็งเปล่า", qty: 2, price: 3, status: "เสิร์ฟแล้ว" }
+        ]
+      },
+      {
+        id: 2, name: "โต๊ะ 02", zone: "โซนในร้าน", seats: 4, status: "active", code: "TBL-02",
+        orders: [
+          { name: "ยำวุ้นเส้นทะเล", qty: 1, price: 135, status: "กำลังปรุง" },
+          { name: "ปีกไก่ทอดน้ำปลา", qty: 1, price: 110, status: "กำลังปรุง" },
+          { name: "สไปรท์", qty: 1, price: 25, status: "เสิร์ฟแล้ว" }
+        ]
+      },
+      { id: 3, name: "โต๊ะ 03", zone: "โซนในร้าน", seats: 2, status: "free", code: "TBL-03", orders: [] },
+      {
+        id: 4, name: "โต๊ะ 04", zone: "โซนในร้าน", seats: 4, status: "active", code: "TBL-04",
+        orders: [
+          { name: "ผัดไทยกุ้งสด", qty: 1, price: 120, status: "เสิร์ฟแล้ว" },
+          { name: "ต้มยำกุ้งน้ำข้น", qty: 1, price: 165, status: "กำลังปรุง" },
+          { name: "แฟนต้าน้ำแดง", qty: 1, price: 25, status: "เสิร์ฟแล้ว" },
+          { name: "น้ำแข็งเปล่า", qty: 2, price: 3, status: "เสิร์ฟแล้ว" }
+        ]
+      },
+      { id: 5, name: "โต๊ะ 05", zone: "โซนสวน", seats: 6, status: "free", code: "TBL-05", orders: [] },
+      {
+        id: 6, name: "โต๊ะ 06", zone: "โซนสวน", seats: 4, status: "active", code: "TBL-06",
+        orders: [
+          { name: "ส้มตำไทยไข่เค็ม", qty: 1, price: 95, status: "เสิร์ฟแล้ว" },
+          { name: "หมูสามชั้นทอดน้ำปลา", qty: 1, price: 130, status: "เสิร์ฟแล้ว" },
+          { name: "น้ำเขียว", qty: 2, price: 25, status: "เสิร์ฟแล้ว" }
+        ]
+      },
+      {
+        id: 7, name: "โต๊ะ 07", zone: "บาร์", seats: 2, status: "active", code: "TBL-07",
+        orders: [
+          { name: "ผัดกะเพราหมูสับไข่ดาว", qty: 2, price: 85, status: "เสิร์ฟแล้ว" },
+          { name: "ชาไทยเย็น", qty: 2, price: 55, status: "เสิร์ฟแล้ว" }
+        ]
+      },
+      { id: 8, name: "โต๊ะ 08", zone: "บาร์", seats: 2, status: "free", code: "TBL-08", orders: [] }
+    ];
+
+    let activeZone = "ทั้งหมด";
+    const gridEl = document.getElementById("table-qr-grid");
+    const previewModal = document.getElementById("preview-qr-modal");
+    const addTableModal = document.getElementById("add-table-modal");
+    const orderModal = document.getElementById("table-order-modal");
+    const copyFeedback = document.getElementById("copy-link-feedback");
+
+    function updateStats() {
+      const total = tables.length;
+      const active = tables.filter(t => t.status === "active").length;
+      const free = total - active;
+      document.getElementById("total-tables-stat").textContent = total + " โต๊ะ";
+      document.getElementById("active-tables-stat").textContent = active + " โต๊ะ";
+      document.getElementById("free-tables-stat").textContent = free + " โต๊ะ";
+    }
+
+    function renderTables() {
+      const filtered = activeZone === "ทั้งหมด" ? tables : tables.filter(t => t.zone === activeZone);
+      gridEl.innerHTML = filtered.map(t => {
+        const isActive = t.status === "active";
+        const badgeClass = isActive
+          ? "bg-warning-container text-on-warning-container"
+          : "bg-success-container text-on-success-container";
+        const badgeText = isActive ? "กำลังใช้งาน" : "โต๊ะว่าง";
+        const orderTotal = t.orders.reduce((s, o) => s + o.qty * o.price, 0);
+        const orderCount = t.orders.reduce((s, o) => s + o.qty, 0);
+
+        return `
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-md"
+          >
+            <div>
+              <header class="flex items-start justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
+                <div>
+                  <h3 class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">${t.name}</h3>
+                  <p class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">${t.zone} • ${t.seats} ที่นั่ง</p>
+                </div>
+                <span class="px-gutter-sm py-gutter-xs rounded-full text-label-sm ${badgeClass}" data-design-text-token="label-sm">${badgeText}</span>
+              </header>
+
+              <div class="mt-gutter-md flex flex-col items-center gap-gutter-xs p-gutter-sm rounded bg-light-surface-container-low">
+                <svg width="88" height="88" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR ${t.name}">
+                  <rect width="88" height="88" rx="4" fill="#FFFFFF"/>
+                  <rect x="8" y="8" width="22" height="22" stroke="#142450" stroke-width="3"/>
+                  <rect x="14" y="14" width="10" height="10" fill="#142450"/>
+                  <rect x="58" y="8" width="22" height="22" stroke="#142450" stroke-width="3"/>
+                  <rect x="64" y="14" width="10" height="10" fill="#142450"/>
+                  <rect x="8" y="58" width="22" height="22" stroke="#142450" stroke-width="3"/>
+                  <rect x="14" y="64" width="10" height="10" fill="#142450"/>
+                  <rect x="36" y="36" width="16" height="16" rx="2" fill="#AE2F26"/>
+                  <rect x="41" y="41" width="6" height="6" fill="#FFFFFF"/>
+                  <rect x="38" y="10" width="8" height="8" fill="#142450"/>
+                  <rect x="10" y="38" width="8" height="12" fill="#142450"/>
+                  <rect x="62" y="38" width="16" height="8" fill="#142450"/>
+                  <rect x="38" y="62" width="12" height="16" fill="#142450"/>
+                  <rect x="58" y="60" width="20" height="18" fill="#142450"/>
+                </svg>
+                <span class="font-mono text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">${t.code}</span>
+              </div>
+
+              ${isActive ? `
+                <button
+                  onclick="openTableOrders(${t.id})"
+                  type="button"
+                  class="mt-gutter-sm w-full rounded bg-light-surface-container-low border border-light-outline-variant px-gutter-sm py-gutter-xs flex items-center justify-between hover:bg-light-surface-container transition-colors duration-state-change"
+                >
+                  <span class="text-label-sm text-light-primary" data-design-text-token="label-sm">กำลังทาน ${orderCount} รายการ</span>
+                  <span class="font-mono text-mono-md text-light-secondary tabular-nums" data-design-text-token="mono-md">฿${orderTotal}</span>
+                </button>
+              ` : `
+                <div class="mt-gutter-sm w-full rounded bg-light-surface-container-low px-gutter-sm py-gutter-xs text-center">
+                  <span class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">ยังไม่มีออเดอร์</span>
+                </div>
+              `}
+            </div>
+
+            <footer class="pt-gutter-sm border-t border-light-outline-variant flex items-center gap-gutter-xs">
+              <button
+                onclick="openPreview(${t.id})"
+                type="button"
+                class="flex-1 py-gutter-xs px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low text-label-lg"
+              >
+                <span data-design-text-token="label-lg">ดูป้าย QR</span>
+              </button>
+              <button
+                onclick="toggleTableStatus(${t.id})"
+                type="button"
+                class="py-gutter-xs px-gutter-sm rounded bg-light-surface-container text-light-on-surface hover:bg-light-surface-container-high text-label-lg"
+              >
+                <span data-design-text-token="label-lg">${isActive ? 'เคลียร์โต๊ะ' : 'เปิดโต๊ะ'}</span>
+              </button>
+            </footer>
+          </article>
+        `;
+      }).join("");
+    }
+
+    window.openTableOrders = function(id) {
+      const t = tables.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById("table-order-title").textContent = "รายการอาหาร " + t.name;
+      document.getElementById("table-order-subtitle").textContent = t.zone + " • " + (t.status === "active" ? "กำลังทานอยู่" : "โต๊ะว่าง");
+      const listEl = document.getElementById("table-order-list");
+      const total = t.orders.reduce((s, o) => s + o.qty * o.price, 0);
+      document.getElementById("table-order-total").textContent = "฿" + total.toLocaleString("en-US");
+
+      if (t.orders.length === 0) {
+        listEl.innerHTML = `<p class="text-body-md text-light-on-surface-variant py-gutter-md text-center" data-design-text-token="body-md">ยังไม่มีรายการอาหารที่สั่งในขณะนี้</p>`;
+      } else {
+        listEl.innerHTML = t.orders.map(o => `
+          <div class="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant">
+            <div class="min-w-0">
+              <p class="text-body-md text-light-on-surface" data-design-text-token="body-md">
+                <span class="font-mono tabular-nums">x${o.qty}</span> ${o.name}
+              </p>
+              <span class="px-gutter-sm py-gutter-xs rounded-full text-label-sm ${o.status === 'เสิร์ฟแล้ว' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'}" data-design-text-token="label-sm">${o.status}</span>
+            </div>
+            <span class="font-mono text-mono-md text-light-on-surface tabular-nums shrink-0" data-design-text-token="mono-md">฿${o.qty * o.price}</span>
+          </div>
+        `).join("");
+      }
+      orderModal.showModal();
+    };
+
+    window.openPreview = function(id) {
+      const t = tables.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById("preview-qr-title").textContent = "ป้าย QR " + t.name;
+      document.getElementById("preview-qr-zone").textContent = t.zone + " • " + t.seats + " ที่นั่ง";
+      document.getElementById("preview-qr-badge").textContent = t.code;
+      copyFeedback.hidden = true;
+      previewModal.showModal();
+    };
+
+    window.toggleTableStatus = function(id) {
+      const t = tables.find(x => x.id === id);
+      if (!t) return;
+      t.status = t.status === "active" ? "free" : "active";
+      if (t.status === "free") t.orders = [];
+      updateStats();
+      renderTables();
+    };
+
+    document.querySelectorAll(".zone-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeZone = btn.getAttribute("data-zone");
+        document.querySelectorAll(".zone-chip").forEach(c => {
+          const isSelected = c.getAttribute("data-zone") === activeZone;
+          c.className = isSelected
+            ? "zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary text-label-lg"
+            : "zone-chip px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant text-label-lg";
+        });
+        renderTables();
+      });
+    });
+
+    document.getElementById("close-preview-modal").addEventListener("click", () => previewModal.close());
+    document.getElementById("close-preview-btn").addEventListener("click", () => previewModal.close());
+    document.getElementById("copy-table-link-btn").addEventListener("click", () => {
+      copyFeedback.hidden = false;
+    });
+
+    document.getElementById("close-order-modal").addEventListener("click", () => orderModal.close());
+    document.getElementById("close-order-btn").addEventListener("click", () => orderModal.close());
+
+    document.getElementById("open-add-table-btn").addEventListener("click", () => addTableModal.showModal());
+    document.getElementById("close-add-table-modal").addEventListener("click", () => addTableModal.close());
+    document.getElementById("cancel-add-table-btn").addEventListener("click", () => addTableModal.close());
+
+    document.getElementById("add-table-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("new-table-name").value.trim();
+      const zone = document.getElementById("new-table-zone").value;
+      const seats = parseInt(document.getElementById("new-table-seats").value, 10) || 4;
+      const num = tables.length + 1;
+      tables.push({
+        id: Date.now(),
+        name,
+        zone,
+        seats,
+        status: "free",
+        code: "TBL-" + String(num).padStart(2, "0"),
+        orders: []
+      });
+      e.target.reset();
+      addTableModal.close();
+      updateStats();
+      renderTables();
+    });
+
+    updateStats();
+    renderTables();
+  </script>
+
+
+</body></html>

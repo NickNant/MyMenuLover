@@ -1,0 +1,535 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการเมนู &amp; ยอดขาย (แอดมิน) — พอใจ คาเฟ่</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="89e7d46fa5af19d7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1E6F43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D3F2DF',
+        'on-success-container': '#0B3D22',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#142450',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2B3A67',
+        'light-on-primary-container': '#96A5D9',
+        'light-secondary': '#AE2F26',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD6859',
+        'light-on-secondary-container': '#690003',
+        'light-tertiary': '#362300',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#523700',
+        'light-on-tertiary-container': '#C8A061',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FA',
+        'light-on-background': '#191C1D',
+        'light-surface': '#F8F9FA',
+        'light-surface-dim': '#D9DADB',
+        'light-surface-bright': '#F8F9FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F4F5',
+        'light-surface-container': '#EDEEEF',
+        'light-surface-container-high': '#E7E8E9',
+        'light-surface-container-highest': '#E1E3E4',
+        'light-on-surface': '#191C1D',
+        'light-surface-variant': '#E2E1EC',
+        'light-on-surface-variant': '#45464F',
+        'light-outline': '#757680',
+        'light-outline-variant': '#C5C6D0',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F2',
+        'light-inverse-primary': '#B6C5FB',
+        'dark-primary': '#B6C5FB',
+        'dark-on-primary': '#1F2E5A',
+        'dark-primary-container': '#2B3A67',
+        'dark-on-primary-container': '#96A5D9',
+        'dark-secondary': '#FFB4AA',
+        'dark-on-secondary': '#690003',
+        'dark-secondary-container': '#8D1611',
+        'dark-on-secondary-container': '#FF9A8D',
+        'dark-tertiary': '#EAC07D',
+        'dark-on-tertiary': '#432C00',
+        'dark-tertiary-container': '#523700',
+        'dark-on-tertiary-container': '#C8A061',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E3E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#373A3B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1D',
+        'dark-surface-container': '#1D2021',
+        'dark-surface-container-high': '#282A2B',
+        'dark-surface-container-highest': '#323536',
+        'dark-on-surface': '#E1E3E4',
+        'dark-surface-variant': '#45464F',
+        'dark-on-surface-variant': '#C5C6D0',
+        'dark-outline': '#8F909A',
+        'dark-outline-variant': '#45464F',
+        'dark-inverse-surface': '#E1E3E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#4E5D8C',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif Thai"', 'sans-serif'],
+        'headline': ['"Noto Sans Thai"', 'sans-serif'],
+        'title': ['"Noto Sans Thai"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-screen max-w-md md:max-w-5xl mx-auto flex flex-col bg-light-surface">
+
+    <!-- Admin Header -->
+    <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md md:px-gutter-lg py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-10 h-10 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">storefront</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-title-lg text-light-on-surface" data-design-text-token="title-lg">พอใจ คาเฟ่ • แอดมิน</h1>
+          <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">ยอดขาย &amp; จัดการเมนู</p>
+        </div>
+      </div>
+
+      <button id="open-add-menu-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-sm md:px-gutter-md py-gutter-xs md:py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_circle</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">เพิ่มเมนู</span>
+      </button>
+    </header>
+
+    <main class="flex-1 p-gutter-md md:p-gutter-lg w-full flex flex-col gap-gutter-lg">
+
+      <!-- KPI Summary Row -->
+      <section aria-label="สรุปยอดขายร้านค้า">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-gutter-sm md:gap-gutter-md items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm md:p-gutter-md flex flex-col justify-between gap-gutter-xs">
+            <header class="flex items-center justify-between gap-gutter-xs">
+              <h2 class="text-label-lg text-light-on-surface-variant" data-design-text-token="label-lg">ยอดขายวันนี้</h2>
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">payments</span>
+            </header>
+            <div>
+              <p class="font-mono text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">฿18,450</p>
+              <p class="text-label-sm text-success mt-gutter-xs" data-design-text-token="label-sm">+14.2% จากเมื่อวาน</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm md:p-gutter-md flex flex-col justify-between gap-gutter-xs">
+            <header class="flex items-center justify-between gap-gutter-xs">
+              <h2 class="text-label-lg text-light-on-surface-variant" data-design-text-token="label-lg">จำนวนออเดอร์</h2>
+              <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">receipt_long</span>
+            </header>
+            <div>
+              <p class="font-mono text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">48</p>
+              <p class="text-label-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="label-sm">PromptPay QR 92%</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm md:p-gutter-md flex flex-col justify-between gap-gutter-xs">
+            <header class="flex items-center justify-between gap-gutter-xs">
+              <h2 class="text-label-lg text-light-on-surface-variant" data-design-text-token="label-lg">โต๊ะใช้งาน</h2>
+              <span class="material-symbols-outlined text-title-md text-light-primary" aria-hidden="true">table_restaurant</span>
+            </header>
+            <div>
+              <p class="font-mono text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">7 / 12</p>
+              <p class="text-label-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="label-sm">ว่าง 5 โต๊ะพร้อมรับ</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm md:p-gutter-md flex flex-col justify-between gap-gutter-xs">
+            <header class="flex items-center justify-between gap-gutter-xs">
+              <h2 class="text-label-lg text-light-on-surface-variant" data-design-text-token="label-lg">ขายดีอันดับ 1</h2>
+              <span class="material-symbols-outlined text-title-md text-light-secondary" aria-hidden="true">local_fire_department</span>
+            </header>
+            <div>
+              <p class="text-title-md text-light-on-surface" data-design-text-token="title-md">ผัดไทยกุ้งสด</p>
+              <p class="font-mono text-label-sm text-light-on-surface-variant tabular-nums mt-gutter-xs" data-design-text-token="label-sm">34 จาน (฿4,080)</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Sales by Category & Recent QR Payments -->
+      <section class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-stretch">
+        <div class="md:col-span-5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <h2 class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">ยอดขายแยกตามหมวดหมู่</h2>
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between text-body-md">
+                <span data-design-text-token="body-md">ผัด</span>
+                <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">฿6,420 (35%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-[35%]"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between text-body-md">
+                <span data-design-text-token="body-md">ต้ม</span>
+                <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">฿4,290 (23%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full bg-light-secondary rounded-full w-[23%]"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between text-body-md">
+                <span data-design-text-token="body-md">ทอด</span>
+                <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">฿3,300 (18%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-[18%]"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between text-body-md">
+                <span data-design-text-token="body-md">ยำ</span>
+                <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">฿2,700 (15%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full bg-light-secondary rounded-full w-[15%]"></div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between text-body-md">
+                <span data-design-text-token="body-md">เครื่องดื่ม</span>
+                <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">฿1,740 (9%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full bg-light-primary rounded-full w-[9%]"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="md:col-span-7 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">รายการชำระเงินล่าสุด</h2>
+            <span class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">วันนี้</span>
+          </div>
+          <div class="divide-y divide-light-outline-variant">
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+              <div>
+                <p class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">#ORD-1044 • โต๊ะ 07</p>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">PromptPay QR</p>
+              </div>
+              <div class="text-right flex flex-col items-end gap-gutter-xs">
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">฿390</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container text-label-sm" data-design-text-token="label-sm">ชำระแล้ว</span>
+              </div>
+            </div>
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+              <div>
+                <p class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">#ORD-1042 • โต๊ะ 01</p>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">PromptPay QR</p>
+              </div>
+              <div class="text-right flex flex-col items-end gap-gutter-xs">
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">฿645</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container text-label-sm" data-design-text-token="label-sm">ชำระแล้ว</span>
+              </div>
+            </div>
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+              <div>
+                <p class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">#ORD-1041 • โต๊ะ 11</p>
+                <p class="text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">PromptPay QR</p>
+              </div>
+              <div class="text-right flex flex-col items-end gap-gutter-xs">
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">฿350</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container text-label-sm" data-design-text-token="label-sm">ชำระแล้ว</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Menu Management Section -->
+      <section class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-sm">
+          <div>
+            <h2 class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">จัดการเมนูอาหารในร้าน</h2>
+            <p class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">เปิด-ปิดการขาย หรือเพิ่มเมนูใหม่เข้าสู่หน้าร้าน QR</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-gutter-xs">
+            <button data-admin-cat="ทั้งหมด" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary text-label-lg"><span data-design-text-token="label-lg">ทั้งหมด</span></button>
+            <button data-admin-cat="ผัด" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">ผัด</span></button>
+            <button data-admin-cat="ทอด" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">ทอด</span></button>
+            <button data-admin-cat="ต้ม" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">ต้ม</span></button>
+            <button data-admin-cat="ยำ" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">ยำ</span></button>
+            <button data-admin-cat="เครื่องดื่ม" type="button" class="admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg"><span data-design-text-token="label-lg">เครื่องดื่ม</span></button>
+          </div>
+        </div>
+
+        <div id="admin-menu-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-sm md:gap-gutter-md items-stretch">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Add Menu Modal -->
+    <dialog id="add-menu-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="add-menu-title" class="rounded-lg bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant p-gutter-lg max-w-md w-[92%] shadow-xl backdrop:bg-light-inverse-surface/60">
+      <header class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <div>
+          <h2 id="add-menu-title" class="text-title-lg text-light-on-surface" data-design-text-token="title-lg">เพิ่มเมนูอาหารใหม่</h2>
+          <p class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">เมนูจะแสดงบนหน้าสั่งอาหาร QR ทันที</p>
+        </div>
+        <button id="close-add-modal" type="button" aria-label="ปิดหน้าต่าง" class="p-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <form id="add-menu-form" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="new-dish-name" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">ชื่อเมนู</label>
+          <input id="new-dish-name" type="text" required placeholder="เช่น ข้าวผัดปู" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="new-dish-desc" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">คำอธิบายเมนู</label>
+          <textarea id="new-dish-desc" rows="2" required placeholder="เช่น เนื้อปูก้อนสดผัดข้าวหอมมะลิเรียงเม็ด หอมกลิ่นกระทะ" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary"></textarea>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="new-dish-image-input" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">รูปภาพเมนู</label>
+          <label for="new-dish-image-input" class="flex items-center gap-gutter-md p-gutter-sm rounded border border-dashed border-light-outline-variant bg-light-surface-container-low cursor-pointer hover:bg-light-surface-container transition-colors duration-state-change">
+            <img id="new-dish-preview" src="https://lh3.googleusercontent.com/aida/ALJJyrCTjn5QaG5JRk-WNZaL999DGB5FjTDuhemmADRTrxV2IgJGPOpVEyVL_-oil9RDvZE2vGjlkXF46bMWVRBX-top5YHgx5g4FyV4imtYDs5VeThX-f845yo9j0CMtUax53gNI6dTAeMTbDqjOjqWN1k7tyuKoxwEGzylmGsAFIZfXHL1XaenWUsIxaQEOPYGmOlmPlkDdkoaeNLkL-EbTft4MLWDF5OoW7GUK23Oz97XYq6E98Z1qfcWr5TI" alt="ตัวอย่างรูปเมนู" class="w-16 h-16 rounded object-cover shrink-0 bg-light-surface-container" data-stitch-original-src="9d6fa45f0a4f1514===../../images/dish_khao_pad_pu.jpg">
+            <div class="flex-1 min-w-0">
+              <p class="text-label-lg text-light-primary" data-design-text-token="label-lg">อัปโหลดรูปภาพอาหาร</p>
+              <p id="new-dish-file-name" class="text-body-md text-light-on-surface-variant" data-design-text-token="body-md">รองรับ JPG, PNG ขนาดไม่เกิน 5MB</p>
+            </div>
+            <span class="material-symbols-outlined text-light-primary shrink-0" aria-hidden="true">add_photo_alternate</span>
+            <input id="new-dish-image-input" type="file" accept="image/*" class="sr-only">
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="new-dish-cat" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">หมวดหมู่</label>
+            <select id="new-dish-cat" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+              <option value="ผัด">ผัด</option>
+              <option value="ทอด">ทอด</option>
+              <option value="ต้ม">ต้ม</option>
+              <option value="ยำ">ยำ</option>
+              <option value="เครื่องดื่ม">เครื่องดื่ม</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="new-dish-price" class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">ราคา (บาท)</label>
+            <input id="new-dish-price" type="number" min="1" required placeholder="120" class="rounded border-light-outline-variant bg-light-surface-container-lowest font-mono text-body-md text-light-on-surface focus:border-light-primary focus:ring-light-primary">
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
+          <button id="cancel-add-btn" type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant text-light-on-surface text-label-lg">
+            <span data-design-text-token="label-lg">ยกเลิก</span>
+          </button>
+          <button type="submit" class="px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary text-label-lg">
+            <span data-design-text-token="label-lg">บันทึกเมนู</span>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+  </div>
+
+  <script data-stitch-original-script="72b0b602ef695ce2===../../images/dish_pad_thai.jpg|||b477a73890ce9d70===../../images/dish_kaprao.jpg|||9d6fa45f0a4f1514===../../images/dish_khao_pad_pu.jpg|||d95953bf5197513d===../../images/dish_fried_chicken.jpg|||9ee76c58e76122d5===../../images/dish_moo_tod.jpg|||54a682dcce380ea9===../../images/dish_tom_yum.jpg|||ce7421a94c726fd2===../../images/dish_tom_kha_gai.jpg|||3a4f1fdb63e66ed4===../../images/dish_yum_woon_sen.jpg|||9ea79ee6032d0172===../../images/dish_larb_moo.jpg|||8fad12b1220a8494===../../images/dish_som_tum.jpg|||c3bdcbfc23a8ab34===../../images/dish_thai_tea.jpg|||dd13244163ce5ff2===../../images/dish_matcha_latte.jpg|||614a43fbb346a4e1===../../images/drink_ice.jpg|||ed7599e370d1a8c2===../../images/drink_pepsi.jpg|||b73df3fd40cb3f83===../../images/drink_fanta_red.jpg|||458281f0cfa1ba5b===../../images/drink_fanta_green.jpg|||db923a54a63e098a===../../images/drink_sprite.jpg|||9d6fa45f0a4f1514===../../images/dish_khao_pad_pu.jpg|||9d6fa45f0a4f1514===../../images/dish_khao_pad_pu.jpg|||9ee76c58e76122d5===../../images/dish_moo_tod.jpg|||ce7421a94c726fd2===../../images/dish_tom_kha_gai.jpg|||9ea79ee6032d0172===../../images/dish_larb_moo.jpg|||dd13244163ce5ff2===../../images/dish_matcha_latte.jpg|||72b0b602ef695ce2===../../images/dish_pad_thai.jpg">
+    const adminMenu = [
+      { id: 1, name: "ผัดไทยกุ้งสด", category: "ผัด", desc: "เส้นจันท์เหนียวนุ่ม กุ้งแม่น้ำสด ซอสมะขามสูตรร้าน", price: 120, img: "https://lh3.googleusercontent.com/aida/ALJJyrANwZPV51sOy-0nDnhJd_CHJO6eweuI4t017wjaXU2rcFaOI4JcwS9svy6kyltOs5Q2xzPmyfzzO0DDa6jQYhSJg0w0MDsTQzJzUvxfNKZW4Kd50fpBlSSvt02whr--2HgD75n4SxNLnjzjonFYB7tsfzJBuCu1_WXhAV8_p3mIxR_dkzpirULlsXi5hPyY_PJlctrXUf3gtSkNe5Vr5KP5IPZI9VXv8bN0258wdEwYda_atWsDGXCM", available: true },
+      { id: 2, name: "ผัดกะเพราหมูสับไข่ดาว", category: "ผัด", desc: "กะเพราแท้คั่วพริกแห้งหอมกรุ่น เสิร์ฟพร้อมข้าวหอมมะลิ", price: 85, img: "https://lh3.googleusercontent.com/aida/ALJJyrBulZ65fel1b7BQPJRLSfIwCSWthe4kiUdkRgQhOhl6-CsDtl9GDCea76coiE361c8LQWcNs18MYqG-jvjdXxF4i8WwgjzzIFAxtQwPIZcSoOVg9Vbwxjz1yoBBT2UrusDemUGBWO5jLX6OZAkRNa57zIQNtmrYlamDuSMoREvq7OCFHq4trtSaDUm9CA49MREiM2bhO999QFQfd6ooqjQzYBU-x9e1IfrzOd1SkaqpRGkMqmeq", available: true },
+      { id: 3, name: "ข้าวผัดปู", category: "ผัด", desc: "เนื้อปูก้อนสดผัดข้าวหอมมะลิเรียงเม็ด หอมกลิ่นกระทะ", price: 145, img: "https://lh3.googleusercontent.com/aida/ALJJyrCTjn5QaG5JRk-WNZaL999DGB5FjTDuhemmADRTrxV2IgJGPOpVEyVL_-oil9RDvZE2vGjlkXF46bMWVRBX-top5YHgx5g4FyV4imtYDs5VeThX-f845yo9j0CMtUax53gNI6dTAeMTbDqjOjqWN1k7tyuKoxwEGzylmGsAFIZfXHL1XaenWUsIxaQEOPYGmOlmPlkDdkoaeNLkL-EbTft4MLWDF5OoW7GUK23Oz97XYq6E98Z1qfcWr5TI", available: true },
+      { id: 4, name: "ปีกไก่ทอดน้ำปลา", category: "ทอด", desc: "หมักน้ำปลาแท้ทอดกรอบนอกนุ่มใน เสิร์ฟพร้อมน้ำจิ้มแจ่ว", price: 110, img: "https://lh3.googleusercontent.com/aida/ALJJyrCsGix8Q1YOavJ2e2xoxZLYUakPNeutGfzA2rQjJWuAVhoQTK3w-uNzvk8-uWSV9FpCPUEU1ti_cgXhefpE1TBG16vfi7hDculBNX4EERUHM4E6aC0YsmyWHe7b9693CXKFvgt_vMcZnp2MQO_uBhma2DELA8sRO6RzwM9iQxl1ZS1rywoFA304U8xM9y5Vlo-PRy0NFy9rKaiSKqZYPQ1XSOjEIuDw-aphgJRB0Eg4-hN-41-6n4ry8WpnUg", available: true },
+      { id: 5, name: "หมูสามชั้นทอดน้ำปลา", category: "ทอด", desc: "สามชั้นคัดพิเศษทอดกรอบกำลังดี จิ้มแจ่วรสเด็ด", price: 130, img: "https://lh3.googleusercontent.com/aida/ALJJyrB4pHZVJih3rik3Vwv1slaT2JL4d7HytNc0sKIX-BIqQACD0jxfT1hLth-BtstaPLrgwLdlMRJzQbMwpuk9KWdMzW9_2J8udIimczik3zUgtcvSb4PRcccfS5BmL_S8x3DGxc-biGHAB8xKGCzLvIVgsSK2fPde6wkCtjKyphgQGu1sSRd36kSTXafqWEuAtPrUdxzDQWZGrJz1eZ77PWfGVaaWu0hMYuFu_g0gdDoiJ6gf9iFQKA", available: true },
+      { id: 6, name: "ต้มยำกุ้งน้ำข้น", category: "ต้ม", desc: "เครื่องต้มยำสดจัดจ้าน กุ้งแม่น้ำตัวโต รสกลมกล่อม", price: 165, img: "https://lh3.googleusercontent.com/aida/ALJJyrDUt6hCaUmQrlMYCECTLV1NVRFd6LmL20X5jtzOOHXB8Ek7vyLs5Syukjxxk4evrwHDN-sYmBmRAe7-ZirTyZjHXNQzhxUU_hy9X_NLhrrjFugQHqp7Kltswx1YoghkPXo1uBTfu-8NoxlMBbKeNdemzdMJlah7svMRMH2l2g98q5qiMnRRh8R5c_mcL0a8Mgy3IiEJr-rP9NOjJ57IcePClEXLxdRvt6ptdQ2SM_MVtJQLpJGX", available: true },
+      { id: 7, name: "ต้มข่าไก่", category: "ต้ม", desc: "กะทิสดหอมข่าอ่อนและตะไคร้ อกไก่นุ่มละมุนลิ้น", price: 135, img: "https://lh3.googleusercontent.com/aida/ALJJyrDYiqjMID3X_JFkJ99bUl2UQHvHqyt1Xxp7V_wLeOz7sZKYRiogz60xzaSYLmESitDtL0XopqFPXa35YXmnp-R9fZbq43xma18WvJRczSZ42Vs8_mz2hWGCl3jOsWGlUzFhC27ThXndXfg2okaXtLEpm52-_cPd9BvXeGDCaT1KHyAHpTohxDXzVoQzm2L75ZJ87_EOJNmIj9ROm1mWrwBGe6B4MModzEPsltliXUe9okS64WsZY0PceyHl", available: true },
+      { id: 8, name: "ยำวุ้นเส้นทะเล", category: "ยำ", desc: "วุ้นเส้นเหนียวนุ่ม กุ้ง ปลาหมึก น้ำยำมะนาวสดรสแซ่บ", price: 135, img: "https://lh3.googleusercontent.com/aida/ALJJyrBWiYmYj61E91feJnQJG8LGuwk2ZTW5ZEKmN5eGHKPZPen2m_PvtH0illAtFqtkasDM0KCF6o6k-PSsbRIkpUAYNf8Gfd-vNSqO--NgK4yRdqNX3B1I-Q9tlNdGfr2nxzGJIfFrcFfRycNzuhrfCBh3bb6elJHyTCZqXBANrYCzG7NOLcuOBn16jdLBKSweyloIoGI5cw3PT8JhxY1zpKtLImHEaY9YCvkGJkPwo6AYxJ8EHmRKVnnIfSKWfg", available: true },
+      { id: 9, name: "ลาบหมูคั่ว", category: "ยำ", desc: "ข้าวคั่วหอมใหม่ พริกป่นคั่วเอง คลุกเคล้าใบสะระแหน่", price: 115, img: "https://lh3.googleusercontent.com/aida/ALJJyrC3IY36ADu5ndqk8mmm6mNlmXYNsPyoHwBRDRCKMuMrFiNK_jiAY-wCkhI5KH9oJitQJuVZDGdH6WwPFgne-94r7ijYJZb1Y3GrF2939RePKXT6QS-umCWuZymeMkhJov1yylJpoV1EY9zbQ68UWxZVqLIZWsS39mOx9C-kIhIVnRxvJgcIBW1gqHpz0fYgP8Dc3PyC_otF95rZetqOXJUgThwo39245FOTaaYmqj9BPyiKN2X_31S7", available: true },
+      { id: 10, name: "ส้มตำไทยไข่เค็ม", category: "ยำ", desc: "มะละกอสดกรอบ ไข่เค็มมันกำลังดี ถั่วลิสงคั่วใหม่", price: 95, img: "https://lh3.googleusercontent.com/aida/ALJJyrBXNJWBaBV9LfVfDgc7ERylyycj2zxbC_V7drZC2VVYzDFqTikof1_Mi8htFfVrIT5GGLNdggt1d5CTBcF-v7O6I_i1wM-3dCOjxsIeLYGrQfy6BiclOA13jsAnhHr4QOf07bB5JoZGpoK7JN-Zul-2yBIVBzuulLENZbNo0G7acO80BymANfsfXQ0isckNCotAjmKEyP87DefNSKLZ3zc2mjdu__OkZRp-I05l1SgSyOeFfaR_BA", available: true },
+      { id: 11, name: "ชาไทยเย็น", category: "เครื่องดื่ม", desc: "ชาไทยชงสดเข้มข้น หอมมัน หวานกำลังดี", price: 55, img: "https://lh3.googleusercontent.com/aida/ALJJyrAZN5_Sieytq6BlN4lPpRbuoPvKBUJOpL1oyJx0GqFCUVzG0Ty46j3ZANfH19w95KUm_A9JNG0GCrK3xhDRGpQxpC_n6CN3mmJ7CEeJ9tUQz6m_8Q8PeuvOJIAN6kwgGTadh4vW6XNwJ5SfPsCCAt-qlqI5L1vtw18Dx90NgSuDWON3egp4_SFuZi5-h8FujhspJXWrr9kdsYuKX7nwnMUxfDV0EbwQle8PsvYsRJ3UZFo318Zk1x84", available: true },
+      { id: 12, name: "มัทฉะลาเต้เย็น", category: "เครื่องดื่ม", desc: "ผงมัทฉะแท้นำเข้า ตีสดผสมนมสดเนื้อเนียนนุ่ม", price: 75, img: "https://lh3.googleusercontent.com/aida/ALJJyrCaMpLz9b4skHpBfF0BuPURfE-cICNFjd3AByTmukmvYJKMgVAUAwnmXR47Srz0_uCs560nfM4oek44WnrlAPJMGEf0itDlogmf11SbcgRm6Bgoddxyy6CC221nsobLqVFYlEMhCCKPk25Qz633GqO_1PmdsPBkFcHA1BKv8vEbiq3dSd8H6bfSYuF7d4VJ7wfLdxqxHfSCI9hfE6-kgi0JOMue3n19Uc-24TFXj900c-DGVx8PlB1tK4QgpQ", available: true },
+      { id: 13, name: "น้ำแข็งเปล่า", category: "เครื่องดื่ม", desc: "น้ำแข็งหลอดสะอาด เสิร์ฟเต็มแก้วเย็นชื่นใจ", price: 3, img: "https://lh3.googleusercontent.com/aida/ALJJyrC9K-5vqbe0RtKFUYut32N_9ECGLPH_7irCNqWgcTX01upYj9h18KTxWRlBvIw5vUT0jZe4L7ScDTxrGXX8CmXPId5k_yVkhD-TbzrbBSzFzzvMFmd3360IUfT0DCQT9gFo3NNPftvXRmrZ4ig264ugraj34q2T0SYePhwMO_eCJUjtnNpzSZWsgeZIJ-rpqbmy_RWPIATeeeqnROvxU7jP4iA3p6R4nnszmY901BM2GxiREQ", available: true },
+      { id: 14, name: "เป๊ปซี่", category: "เครื่องดื่ม", desc: "น้ำอัดลมเป๊ปซี่เย็นซ่าสดชื่น", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrA1ZW_DwXfG3c1F4-VEN6uTNGTIZrQ-xLG_Q67EpYHkiNVVNjFfj4JiOzg1-XHsHMkJIqqw9JzrOI1JkOO5ye5F2WgegExyAaWUPxqVwyv48ePN8lGakgeodxBGAA3MRq13dnLBMli9isf2ZTHm7LoUTdnAraYfdDVaR4gwGYsuTe_Wlk2x43-wvyDJhrHsmf6rua0AwP_OmONzsDfiy-9reJOWfd6PLrmkA5XWD6-oTv7GJpD1", available: true },
+      { id: 15, name: "แฟนต้าน้ำแดง", category: "เครื่องดื่ม", desc: "แฟนต้าน้ำแดงกลิ่นสตรอว์เบอร์รี หวานหอมซ่า", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrA692iV7YIo-p6eBt3s2WMBOsBfpPV99W_16xoJbkVYndb9-9PZFJDL4q-sfHxJ5WbyupyZRnjY2E5R-dz-ZkuzqLVgNX-AdgnqMIkWCw0SSYUotlLo2jydm3dmwWJxlcxo5_UzwfVxpjFZkvClNbu9v6xwzzyqjYXbzGlWeMcf6Db_JtB88QLn4tnR7Zi-uKenN22ihPbufqSWM6TcwLcZtXkrRYlwntgGH0W8HhS5PzeHx3Yep_1PJMs", available: true },
+      { id: 16, name: "น้ำเขียว", category: "เครื่องดื่ม", desc: "แฟนต้าน้ำเขียวกลิ่นครีมโซดา หวานเย็นชื่นใจ", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrCqxn4Cq-NlVZtq2Mh5DY5UIqqvXnvMm9dahwYhHQTVAjOVlZVhwghthxa9QojE4Ni_RyKl73zq4m65s5NO01GeGM-K_By0IaxqHb66Q_R691XAgfv87Kqtrn0jfQ8T6KGKk8uwRXBbtqqy7MnA5-U4T1is6O4HIiaK78GaEqVGBobo6-CXjpvLE0QfeFhOMuqU0LrpwQkPNTQAJg-zpX2c0qv1LINPe7ZI1D4j_Iwj_TECHCVMKf1WmIZG", available: true },
+      { id: 17, name: "สไปรท์", category: "เครื่องดื่ม", desc: "น้ำอัดลมสไปรท์กลิ่นเลมอนไลม์ ใสซ่าสดชื่น", price: 25, img: "https://lh3.googleusercontent.com/aida/ALJJyrAjIhtD3GcKtMU1EzCgETOmkoKjQIl-AclI0o4EIkaE_Ek0H046P7kp-xSBuzqtnzG_GeqHZgqZPXMa-GZFd6RhtN9ceFAMEwuQwvOJsWd-FOyRboHQH9_oR2AqNGcY_KiiFTV9gAFE8HpeAoRK3vtKAudHEn7Jz9fSNumLRIuuM1VeVd3AJX_bsxRpKg4Nbu0ah6XSxO2E3iIJYoS0CPpRJmAKsN0LurlXIuYrMwVP4HMQ0ge3TA", available: true }
+    ];
+
+    let activeAdminCat = "ทั้งหมด";
+    let uploadedImgUrl = "";
+    const adminGrid = document.getElementById("admin-menu-grid");
+    const addModal = document.getElementById("add-menu-modal");
+    const imageInput = document.getElementById("new-dish-image-input");
+    const previewImg = document.getElementById("new-dish-preview");
+    const fileNameEl = document.getElementById("new-dish-file-name");
+
+    function renderAdminMenu() {
+      const list = activeAdminCat === "ทั้งหมด" ? adminMenu : adminMenu.filter(m => m.category === activeAdminCat);
+      adminGrid.innerHTML = list.map(item => `
+        <article class="h-full rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex items-start gap-gutter-md">
+          <img src="${item.img}" alt="${item.name}" class="w-20 h-20 rounded object-cover shrink-0 bg-light-surface-container">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface-variant text-label-sm" data-design-text-token="label-sm">${item.category}</span>
+              <span class="font-mono text-mono-md text-light-secondary tabular-nums" data-design-text-token="mono-md">฿${item.price}</span>
+            </div>
+            <h3 class="text-title-md text-light-on-surface mt-gutter-xs" data-design-text-token="title-md">${item.name}</h3>
+            <p class="text-body-md text-light-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">${item.desc}</p>
+            <div class="flex items-center justify-between mt-gutter-xs">
+              <button onclick="toggleMenuAvail(${item.id})" type="button" class="text-label-sm ${item.available ? 'text-success' : 'text-light-error'}" data-design-text-token="label-sm">
+                ${item.available ? '• พร้อมขาย' : '• ของหมดชั่วคราว'}
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    window.toggleMenuAvail = function(id) {
+      const item = adminMenu.find(m => m.id === id);
+      if (item) item.available = !item.available;
+      renderAdminMenu();
+    };
+
+    document.querySelectorAll(".admin-cat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeAdminCat = btn.getAttribute("data-admin-cat");
+        document.querySelectorAll(".admin-cat-btn").forEach(b => {
+          const isSelected = b.getAttribute("data-admin-cat") === activeAdminCat;
+          b.className = isSelected
+            ? "admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary text-label-lg"
+            : "admin-cat-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant text-label-lg";
+        });
+        renderAdminMenu();
+      });
+    });
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      fileNameEl.textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        uploadedImgUrl = ev.target.result;
+        previewImg.src = uploadedImgUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("open-add-menu-btn").addEventListener("click", () => {
+      uploadedImgUrl = "";
+      previewImg.src = "https://lh3.googleusercontent.com/aida/ALJJyrCTjn5QaG5JRk-WNZaL999DGB5FjTDuhemmADRTrxV2IgJGPOpVEyVL_-oil9RDvZE2vGjlkXF46bMWVRBX-top5YHgx5g4FyV4imtYDs5VeThX-f845yo9j0CMtUax53gNI6dTAeMTbDqjOjqWN1k7tyuKoxwEGzylmGsAFIZfXHL1XaenWUsIxaQEOPYGmOlmPlkDdkoaeNLkL-EbTft4MLWDF5OoW7GUK23Oz97XYq6E98Z1qfcWr5TI";
+      fileNameEl.textContent = "รองรับ JPG, PNG ขนาดไม่เกิน 5MB";
+      addModal.showModal();
+    });
+    document.getElementById("close-add-modal").addEventListener("click", () => addModal.close());
+    document.getElementById("cancel-add-btn").addEventListener("click", () => addModal.close());
+
+    document.getElementById("add-menu-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("new-dish-name").value.trim();
+      const desc = document.getElementById("new-dish-desc").value.trim();
+      const cat = document.getElementById("new-dish-cat").value;
+      const price = parseInt(document.getElementById("new-dish-price").value, 10) || 100;
+      const defaultImgs = {
+        "ผัด": "https://lh3.googleusercontent.com/aida/ALJJyrCTjn5QaG5JRk-WNZaL999DGB5FjTDuhemmADRTrxV2IgJGPOpVEyVL_-oil9RDvZE2vGjlkXF46bMWVRBX-top5YHgx5g4FyV4imtYDs5VeThX-f845yo9j0CMtUax53gNI6dTAeMTbDqjOjqWN1k7tyuKoxwEGzylmGsAFIZfXHL1XaenWUsIxaQEOPYGmOlmPlkDdkoaeNLkL-EbTft4MLWDF5OoW7GUK23Oz97XYq6E98Z1qfcWr5TI",
+        "ทอด": "https://lh3.googleusercontent.com/aida/ALJJyrB4pHZVJih3rik3Vwv1slaT2JL4d7HytNc0sKIX-BIqQACD0jxfT1hLth-BtstaPLrgwLdlMRJzQbMwpuk9KWdMzW9_2J8udIimczik3zUgtcvSb4PRcccfS5BmL_S8x3DGxc-biGHAB8xKGCzLvIVgsSK2fPde6wkCtjKyphgQGu1sSRd36kSTXafqWEuAtPrUdxzDQWZGrJz1eZ77PWfGVaaWu0hMYuFu_g0gdDoiJ6gf9iFQKA",
+        "ต้ม": "https://lh3.googleusercontent.com/aida/ALJJyrDYiqjMID3X_JFkJ99bUl2UQHvHqyt1Xxp7V_wLeOz7sZKYRiogz60xzaSYLmESitDtL0XopqFPXa35YXmnp-R9fZbq43xma18WvJRczSZ42Vs8_mz2hWGCl3jOsWGlUzFhC27ThXndXfg2okaXtLEpm52-_cPd9BvXeGDCaT1KHyAHpTohxDXzVoQzm2L75ZJ87_EOJNmIj9ROm1mWrwBGe6B4MModzEPsltliXUe9okS64WsZY0PceyHl",
+        "ยำ": "https://lh3.googleusercontent.com/aida/ALJJyrC3IY36ADu5ndqk8mmm6mNlmXYNsPyoHwBRDRCKMuMrFiNK_jiAY-wCkhI5KH9oJitQJuVZDGdH6WwPFgne-94r7ijYJZb1Y3GrF2939RePKXT6QS-umCWuZymeMkhJov1yylJpoV1EY9zbQ68UWxZVqLIZWsS39mOx9C-kIhIVnRxvJgcIBW1gqHpz0fYgP8Dc3PyC_otF95rZetqOXJUgThwo39245FOTaaYmqj9BPyiKN2X_31S7",
+        "เครื่องดื่ม": "https://lh3.googleusercontent.com/aida/ALJJyrCaMpLz9b4skHpBfF0BuPURfE-cICNFjd3AByTmukmvYJKMgVAUAwnmXR47Srz0_uCs560nfM4oek44WnrlAPJMGEf0itDlogmf11SbcgRm6Bgoddxyy6CC221nsobLqVFYlEMhCCKPk25Qz633GqO_1PmdsPBkFcHA1BKv8vEbiq3dSd8H6bfSYuF7d4VJ7wfLdxqxHfSCI9hfE6-kgi0JOMue3n19Uc-24TFXj900c-DGVx8PlB1tK4QgpQ"
+      };
+      adminMenu.unshift({
+        id: Date.now(),
+        name,
+        desc,
+        category: cat,
+        price,
+        img: uploadedImgUrl || defaultImgs[cat] || "https://lh3.googleusercontent.com/aida/ALJJyrANwZPV51sOy-0nDnhJd_CHJO6eweuI4t017wjaXU2rcFaOI4JcwS9svy6kyltOs5Q2xzPmyfzzO0DDa6jQYhSJg0w0MDsTQzJzUvxfNKZW4Kd50fpBlSSvt02whr--2HgD75n4SxNLnjzjonFYB7tsfzJBuCu1_WXhAV8_p3mIxR_dkzpirULlsXi5hPyY_PJlctrXUf3gtSkNe5Vr5KP5IPZI9VXv8bN0258wdEwYda_atWsDGXCM",
+        available: true
+      });
+      e.target.reset();
+      addModal.close();
+      renderAdminMenu();
+    });
+
+    renderAdminMenu();
+  </script>
+
+
+</body></html>
