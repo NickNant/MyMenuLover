@@ -15,6 +15,7 @@ interface TablesViewProps {
   onOpenTableForOrdering: (tableId: number) => void;
   addTableModalOpen: boolean;
   onCloseAddTableModal: () => void;
+  readOnly?: boolean;
 }
 
 export function TablesView({
@@ -25,6 +26,7 @@ export function TablesView({
   onOpenTableForOrdering,
   addTableModalOpen,
   onCloseAddTableModal,
+  readOnly = false,
 }: TablesViewProps) {
   const [activeZone, setActiveZone] = useState<'ทั้งหมด' | ZoneName>(() => {
     try {
@@ -274,13 +276,15 @@ export function TablesView({
                     <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>ดูป้าย QR</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleTableStatus(table.id)}
-                    className="min-h-[38px] py-2 px-3.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    {isActive ? 'เคลียร์โต๊ะ' : 'เปิดโต๊ะ'}
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleTableStatus(table.id)}
+                      className="min-h-[38px] py-2 px-3.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      {isActive ? 'เคลียร์โต๊ะ' : 'เปิดโต๊ะ'}
+                    </button>
+                  )}
                 </footer>
               </article>
             );

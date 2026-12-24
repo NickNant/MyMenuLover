@@ -9,10 +9,12 @@ import {
   FolderOpen,
   ImagePlus,
   Loader2,
+  Lock,
   LogIn,
   LogOut,
   QrCode,
   ReceiptText,
+  RefreshCw,
   Table2,
   Trash2,
   Wallet,
@@ -62,6 +64,11 @@ interface AdminViewProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onSeedDatabase: () => void;
+  mobileAdminMode?: boolean;
+  mobileAdminSyncedAt?: string | null;
+  mobileAdminSyncing?: boolean;
+  onRefreshMobileAdmin?: () => void;
+  onExitMobileAdmin?: () => void;
 }
 
 export function AdminView({
@@ -87,6 +94,11 @@ export function AdminView({
   onSignIn,
   onSignOut,
   onSeedDatabase,
+  mobileAdminMode = false,
+  mobileAdminSyncedAt = null,
+  mobileAdminSyncing = false,
+  onRefreshMobileAdmin,
+  onExitMobileAdmin,
 }: AdminViewProps) {
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
     try {
@@ -253,6 +265,56 @@ export function AdminView({
 
   return (
     <div className="max-w-6xl mx-auto w-full px-4 md:px-6 py-5 flex flex-col gap-6">
+      {/* Mobile Admin Status Banner (password-unlocked read-only view) */}
+      {mobileAdminMode && (
+        <section className="rounded-xl bg-primary/5 border border-primary/25 p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <Lock className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-on-surface leading-snug">
+                โหมดแอดมินมือถือ (ดูสถานะร้าน)
+              </h2>
+              <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
+                {mobileAdminSyncedAt
+                  ? `ซิงก์ข้อมูลล่าสุดเมื่อ ${new Date(mobileAdminSyncedAt).toLocaleTimeString('th-TH', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })} น. · อัปเดตอัตโนมัติทุก 5 วินาที`
+                  : 'ยังไม่มีข้อมูลซิงก์ล่าสุดจากเครื่องหลัก — เปิดหน้าแอดมินบนเครื่องหลักหรือเข้าสู่ระบบ Google เพื่อดึงข้อมูลตรงจาก Firebase'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onRefreshMobileAdmin && (
+              <button
+                type="button"
+                disabled={mobileAdminSyncing}
+                onClick={onRefreshMobileAdmin}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low disabled:opacity-50 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 shrink-0 ${mobileAdminSyncing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>รีเฟรช</span>
+              </button>
+            )}
+            {onExitMobileAdmin && (
+              <button
+                type="button"
+                onClick={onExitMobileAdmin}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-secondary text-on-secondary hover:opacity-90 text-sm font-semibold whitespace-nowrap transition-opacity cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ออกจากโหมดแอดมิน</span>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Firebase Admin Account & Initial Data Setup */}
       <section className="rounded-xl bg-surface-lowest border border-outline-variant/80 p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
@@ -266,7 +328,7 @@ export function AdminView({
                 ? isAdmin
                   ? `เข้าสู่ระบบผู้ดูแล: ${userEmail}`
                   : `เข้าสู่ระบบแล้ว: ${userEmail} (สิทธิ์ลูกค้า)`
-                : 'เข้าสู่ระบบด้วย Google เพื่อซิงก์ข้อมูลร้านและจัดการตั้งค่ากับ Firebase'}
+                : 'เข้าสู่ระบบด้วย Google เพื่อแก้ไขข้อมูลและซิงก์ตรงกับ Firebase'}
             </p>
           </div>
         </div>
@@ -444,7 +506,8 @@ export function AdminView({
         </div>
       </section>
 
-      {/* PromptPay & Table QR Settings (Collapsible) */}
+      {/* PromptPay & Table QR Settings (Collapsible, hidden in password-only mobile view) */}
+      {!mobileAdminMode && (
       <section className="rounded-xl bg-surface-lowest border border-outline-variant/80 p-5 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
@@ -583,6 +646,7 @@ export function AdminView({
           </form>
         )}
       </section>
+      )}
 
       {/* Saved Payment Slips Folder */}
       <section className="rounded-xl bg-surface-lowest border border-outline-variant/80 p-5 flex flex-col gap-4">
@@ -676,15 +740,17 @@ export function AdminView({
                         <span>โหลด</span>
                       </a>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={`ลบไฟล์ ${slip.fileName}`}
-                      onClick={() => onDeleteSlip(slip.fileName)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-error hover:underline cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>ลบ</span>
-                    </button>
+                    {!mobileAdminMode && (
+                      <button
+                        type="button"
+                        aria-label={`ลบไฟล์ ${slip.fileName}`}
+                        onClick={() => onDeleteSlip(slip.fileName)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-error hover:underline cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>ลบ</span>
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -764,15 +830,25 @@ export function AdminView({
                 </button>
 
                 <div className="mt-2 pt-1.5 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => onToggleAvailability(item.id)}
-                    className={`text-xs font-semibold hover:underline underline-offset-2 cursor-pointer ${
-                      item.available ? 'text-success' : 'text-error'
-                    }`}
-                  >
-                    {item.available ? 'พร้อมขาย (กดเพื่อปิด)' : 'ของหมดชั่วคราว (กดเพื่อเปิด)'}
-                  </button>
+                  {mobileAdminMode ? (
+                    <span
+                      className={`text-xs font-semibold ${
+                        item.available ? 'text-success' : 'text-error'
+                      }`}
+                    >
+                      {item.available ? 'พร้อมขาย' : 'ของหมดชั่วคราว'}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onToggleAvailability(item.id)}
+                      className={`text-xs font-semibold hover:underline underline-offset-2 cursor-pointer ${
+                        item.available ? 'text-success' : 'text-error'
+                      }`}
+                    >
+                      {item.available ? 'พร้อมขาย (กดเพื่อปิด)' : 'ของหมดชั่วคราว (กดเพื่อเปิด)'}
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

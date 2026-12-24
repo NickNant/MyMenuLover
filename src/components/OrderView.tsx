@@ -47,6 +47,7 @@ interface OrderViewProps {
   onOpenPaymentModal: () => void;
   onClosePaymentModal: () => void;
   promptPayConfig: PromptPayConfig;
+  isCustomerMode?: boolean;
 }
 
 export function OrderView({
@@ -64,6 +65,7 @@ export function OrderView({
   onOpenPaymentModal,
   onClosePaymentModal,
   promptPayConfig,
+  isCustomerMode = false,
 }: OrderViewProps) {
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
     try {
@@ -295,13 +297,15 @@ export function OrderView({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onGoToKitchen}
-            className="self-start sm:self-center px-3.5 py-2 rounded-lg bg-success text-on-success text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity cursor-pointer"
-          >
-            ดูสถานะในครัว
-          </button>
+          {!isCustomerMode && (
+            <button
+              type="button"
+              onClick={onGoToKitchen}
+              className="self-start sm:self-center px-3.5 py-2 rounded-lg bg-success text-on-success text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              ดูสถานะในครัว
+            </button>
+          )}
         </section>
       )}
 
@@ -591,7 +595,9 @@ export function OrderView({
               <div>
                 <p className="font-semibold">QR ชำระเงินยังไม่พร้อมใช้งาน</p>
                 <p className="text-xs mt-1 opacity-90 leading-relaxed">
-                  กรุณาติดต่อพนักงานเพื่อชำระเงิน หรือแจ้งทางร้านเปิดตั้งค่าพร้อมเพย์ในหน้าแอดมิน
+                  {isCustomerMode
+                    ? 'กรุณาติดต่อพนักงานเพื่อชำระเงินครับ'
+                    : 'กรุณาติดต่อพนักงานเพื่อชำระเงิน หรือแจ้งทางร้านเปิดตั้งค่าพร้อมเพย์ในหน้าแอดมิน'}
                 </p>
               </div>
             </div>

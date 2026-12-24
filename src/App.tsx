@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, QrCode, UtensilsCrossed } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Lock, Plus, QrCode, UtensilsCrossed } from 'lucide-react';
 import {
   AppScreen,
   CartEntry,
@@ -59,6 +59,11 @@ import {
 } from './services/firestoreService';
 import { deleteSavedSlip, fetchSavedSlips } from './utils/slipUpload';
 import {
+  fetchMobileAdminSnapshot,
+  logoutMobileAdmin,
+  pushAdminSnapshot,
+} from './utils/mobileAdmin';
+import {
   startKitchenAlarmLoop,
   stopKitchenAlarmLoop,
   unlockKitchenAudio,
@@ -67,14 +72,43 @@ import { OrderView } from './components/OrderView';
 import { KitchenView } from './components/KitchenView';
 import { TablesView } from './components/TablesView';
 import { AdminView } from './components/AdminView';
+import { MobileAdminModal } from './components/MobileAdminModal';
 
 const STORAGE_KEY = 'porjai_cafe_state_v1';
 const SCREEN_STORAGE_KEY = 'porjai_cafe_screen';
 const ACTIVE_TABLE_STORAGE_KEY = 'porjai_cafe_active_table';
+const QR_MODE_STORAGE_KEY = 'porjai_qr_mode';
 const VALID_SCREENS: AppScreen[] = ['order', 'kitchen', 'tables', 'admin'];
 
 function isValidScreen(value: string | null | undefined): value is AppScreen {
   return Boolean(value && VALID_SCREENS.includes(value as AppScreen));
+}
+
+function resolveInitialQrCustomerMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  const pageParam = params.get('page');
+  if (pageParam === 'kitchen' || pageParam === 'tables' || pageParam === 'admin') {
+    try {
+      window.sessionStorage.removeItem(QR_MODE_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+    return false;
+  }
+  if (params.get('table')) {
+    try {
+      window.sessionStorage.setItem(QR_MODE_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+    return true;
+  }
+  try {
+    return window.sessionStorage.getItem(QR_MODE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 function resolveInitialScreen(): AppScreen {
@@ -207,6 +241,7 @@ const NAV_ITEMS: Array<{ id: AppScreen; label: string }> = [
 export default function App() {
   const [initial] = useState<PersistedState>(() => loadInitialState());
 
+  const [qrCustomerMode] = useState<boolean>(() => resolveInitialQrCustomerMode());
   const [screen, setScreen] = useState<AppScreen>(() => resolveInitialScreen());
   const [menuItems, setMenuItems] = useState<MenuItem[]>(initial.menuItems);
   const [tables, setTables] = useState<DiningTable[]>(initial.tables);
@@ -222,6 +257,14 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [mobileAdminToken, setMobileAdminToken] = useState<string | null>(null);
+  const [mobileAdminModalOpen, setMobileAdminModalOpen] = useState(false);
+  const [mobileAdminSyncedAt, setMobileAdminSyncedAt] = useState<string | null>(null);
+  const [mobileAdminSyncing, setMobileAdminSyncing] = useState(false);
+  const logoTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const isMobilePasswordAdmin = Boolean(mobileAdminToken) && !isAdmin;
+  const isCustomerQrView = qrCustomerMode && !isAdmin && !mobileAdminToken;
+  const effectiveScreen: AppScreen = isCustomerQrView ? 'order' : screen;
   const [isDbSeeded, setIsDbSeeded] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [alarmActive, setAlarmActive] = useState(false);
@@ -256,7 +299,7 @@ export default function App() {
   // Ring continuously while on Kitchen screen until someone clicks Stop
   useEffect(() => {
     let cancelled = false;
-    if (screen === 'kitchen' && alarmActive && soundEnabled) {
+    if (effectiveScreen === 'kitchen' && alarmActive && soundEnabled) {
       void unlockKitchenAudio().then(() => {
         if (!cancelled) {
           startKitchenAlarmLoop();
@@ -269,7 +312,7 @@ export default function App() {
       cancelled = true;
       stopKitchenAlarmLoop();
     };
-  }, [screen, alarmActive, soundEnabled]);
+  }, [effectiveScreen, alarmActive, soundEnabled]);
 
   const handleStopAlarm = () => {
     stopKitchenAlarmLoop();
@@ -313,18 +356,65 @@ export default function App() {
   const seenPaymentIdsRef = useRef<Set<string> | null>(null);
 
   const navigateToScreen = (nextScreen: AppScreen) => {
+    if (isCustomerQrView && nextScreen !== 'order') return;
     setScreen(nextScreen);
-    try {
-      window.sessionStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
-      window.localStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
-    } catch {
-      // Ignore storage errors
+    if (!isMobilePasswordAdmin) {
+      try {
+        window.sessionStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
+        window.localStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
+      } catch {
+        // Ignore storage errors
+      }
+      updateUrlParams({ page: nextScreen });
     }
-    updateUrlParams({ page: nextScreen });
+  };
+
+  const handleLogoClick = () => {
+    const now = Date.now();
+    const prev = logoTapRef.current;
+    const nextCount = now - prev.lastAt > 2500 ? 1 : prev.count + 1;
+    logoTapRef.current = { count: nextCount, lastAt: now };
+
+    if (nextCount >= 5) {
+      logoTapRef.current = { count: 0, lastAt: 0 };
+      if (isAdmin) {
+        navigateToScreen('admin');
+        setToast('เข้าสู่ระบบแอดมินอยู่แล้ว');
+      } else {
+        setMobileAdminModalOpen(true);
+      }
+      return;
+    }
+
+    if (!isCustomerQrView && nextCount === 1) {
+      navigateToScreen('order');
+    }
+  };
+
+  const handleMobileAdminAuthenticated = (token: string, mode: 'setup' | 'login') => {
+    setMobileAdminToken(token);
+    setMobileAdminModalOpen(false);
+    setScreen('admin');
+    setToast(
+      mode === 'setup'
+        ? 'ตั้งรหัสผ่านและเปิดโหมดแอดมินมือถือแล้ว'
+        : 'เข้าสู่โหมดแอดมินมือถือเรียบร้อย'
+    );
+  };
+
+  const handleExitMobileAdmin = () => {
+    void logoutMobileAdmin();
+    setMobileAdminToken(null);
+    setMobileAdminSyncedAt(null);
+    if (qrCustomerMode) {
+      setScreen('order');
+    }
+    setToast('ออกจากโหมดแอดมินมือถือแล้ว');
   };
 
   // Sync URL with the resolved initial screen so refreshes always stay on the exact same page
   useEffect(() => {
+    if (qrCustomerMode) return;
     try {
       window.sessionStorage.setItem(SCREEN_STORAGE_KEY, screen);
       window.localStorage.setItem(SCREEN_STORAGE_KEY, screen);
@@ -554,6 +644,87 @@ export default function App() {
       for (const unsub of unsubs) unsub();
     };
   }, [authReady, uid, isAdmin, user?.emailVerified]);
+
+  // Verified Google Admin pushes a sanitized live snapshot (without promptPayId) so password-unlocked mobile admin stays in sync
+  useEffect(() => {
+    if (!authReady || !isAdmin || !user) return;
+    const timer = window.setTimeout(() => {
+      user
+        .getIdToken()
+        .then((idToken) =>
+          pushAdminSnapshot(idToken, {
+            menuItems,
+            tables,
+            kitchenOrders,
+            payments,
+            categorySales,
+            dailyRevenue,
+            orderCount,
+            topDishCount,
+            slips,
+          })
+        )
+        .catch(() => {
+          // Non-blocking sync
+        });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    isAdmin,
+    user,
+    menuItems,
+    tables,
+    kitchenOrders,
+    payments,
+    categorySales,
+    dailyRevenue,
+    orderCount,
+    topDishCount,
+    slips,
+  ]);
+
+  // Refresh live synced snapshot while viewing in password-unlocked mobile admin mode
+  const refreshMobileAdminSnapshot = useCallback(async () => {
+    if (!mobileAdminToken || isAdmin) return;
+    setMobileAdminSyncing(true);
+    try {
+      const snap = await fetchMobileAdminSnapshot(mobileAdminToken);
+      setMobileAdminSyncedAt(snap.syncedAt);
+      if (snap.syncedAt) {
+        if (snap.menuItems.length > 0) setMenuItems(snap.menuItems);
+        if (snap.tables.length > 0) setTables(snap.tables);
+        setKitchenOrders(snap.kitchenOrders);
+        setPayments(snap.payments);
+        if (snap.categorySales.length > 0) setCategorySales(snap.categorySales);
+        setDailyRevenue(snap.dailyRevenue);
+        setOrderCount(snap.orderCount);
+        setTopDishCount(snap.topDishCount);
+      }
+      if (snap.slips.length > 0) {
+        setSlips(snap.slips);
+      }
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 401) {
+        setMobileAdminToken(null);
+        setMobileAdminSyncedAt(null);
+        if (qrCustomerMode) setScreen('order');
+        setToast('เซสชันแอดมินมือถือหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+      }
+    } finally {
+      setMobileAdminSyncing(false);
+    }
+  }, [mobileAdminToken, isAdmin, qrCustomerMode]);
+
+  useEffect(() => {
+    if (!isMobilePasswordAdmin) return;
+    void refreshMobileAdminSnapshot();
+    const interval = window.setInterval(() => {
+      void refreshMobileAdminSnapshot();
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [isMobilePasswordAdmin, refreshMobileAdminSnapshot]);
 
   const [activeTableId, setActiveTableId] = useState<number>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1081,7 +1252,7 @@ export default function App() {
   };
 
   const renderPrimaryAction = () => {
-    if (screen === 'order') {
+    if (effectiveScreen === 'order') {
       return (
         <button
           type="button"
@@ -1093,7 +1264,19 @@ export default function App() {
         </button>
       );
     }
-    if (screen === 'tables') {
+    if (effectiveScreen === 'tables') {
+      if (isMobilePasswordAdmin) {
+        return (
+          <button
+            type="button"
+            onClick={handleExitMobileAdmin}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>ล็อก</span>
+          </button>
+        );
+      }
       return (
         <button
           type="button"
@@ -1105,7 +1288,19 @@ export default function App() {
         </button>
       );
     }
-    if (screen === 'admin') {
+    if (effectiveScreen === 'admin') {
+      if (isMobilePasswordAdmin) {
+        return (
+          <button
+            type="button"
+            onClick={handleExitMobileAdmin}
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+          >
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>ล็อก</span>
+          </button>
+        );
+      }
       return (
         <button
           type="button"
@@ -1134,11 +1329,11 @@ export default function App() {
       {/* Unified 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-surface-lowest/95 backdrop-blur-md border-b border-outline-variant/80">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
-          {/* Zone 1: Brand logo & wordmark (single line) */}
+          {/* Zone 1: Brand logo & wordmark (single line; tap 5 times to open mobile admin prompt) */}
           <button
             type="button"
-            onClick={() => navigateToScreen('order')}
-            className="inline-flex items-center gap-2.5 font-display text-lg md:text-xl font-bold tracking-tight text-primary whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={handleLogoClick}
+            className="inline-flex items-center gap-2.5 font-display text-lg md:text-xl font-bold tracking-tight text-primary whitespace-nowrap shrink-0 cursor-pointer select-none"
           >
             <img
               src="/src/assets/images/logo.png"
@@ -1148,67 +1343,71 @@ export default function App() {
             <span>พอใจ คาเฟ่</span>
           </button>
 
-          {/* Zone 2: 4 clean single-line navigation links */}
-          <nav aria-label="เมนูหลัก" className="hidden md:flex items-center gap-7">
-            {NAV_ITEMS.map((item) => {
-              const active = screen === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateToScreen(item.id)}
-                  className={`relative py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {item.label}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 right-0 -bottom-[17px] h-0.5 bg-primary"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Zone 2: 4 clean single-line navigation links (hidden for QR ordering guests) */}
+          {!isCustomerQrView && (
+            <nav aria-label="เมนูหลัก" className="hidden md:flex items-center gap-7">
+              {NAV_ITEMS.map((item) => {
+                const active = effectiveScreen === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateToScreen(item.id)}
+                    className={`relative py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {item.label}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 right-0 -bottom-[17px] h-0.5 bg-primary"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Zone 3: 1 contextual primary action */}
           <div className="shrink-0">{renderPrimaryAction()}</div>
         </div>
       </header>
 
-      {/* Compact mobile navigation row */}
-      <nav
-        aria-label="เมนูหลักบนมือถือ"
-        className="md:hidden bg-surface-lowest border-b border-outline-variant/70 px-3 flex items-center justify-between overflow-x-auto no-scrollbar"
-      >
-        {NAV_ITEMS.map((item) => {
-          const active = screen === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigateToScreen(item.id)}
-              className={`relative flex-1 py-2.5 px-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active ? 'text-primary' : 'text-on-surface-variant'
-              }`}
-            >
-              {item.label}
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-3 right-3 bottom-0 h-0.5 bg-primary"
-                />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Compact mobile navigation row (hidden for QR ordering guests) */}
+      {!isCustomerQrView && (
+        <nav
+          aria-label="เมนูหลักบนมือถือ"
+          className="md:hidden bg-surface-lowest border-b border-outline-variant/70 px-3 flex items-center justify-between overflow-x-auto no-scrollbar"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = effectiveScreen === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToScreen(item.id)}
+                className={`relative flex-1 py-2.5 px-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active ? 'text-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                {item.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 bottom-0 h-0.5 bg-primary"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 w-full">
-        {screen === 'order' && (
+        {effectiveScreen === 'order' && (
           <OrderView
             menuItems={menuItems}
             tables={tables}
@@ -1224,10 +1423,11 @@ export default function App() {
             onOpenPaymentModal={() => setPaymentModalOpen(true)}
             onClosePaymentModal={() => setPaymentModalOpen(false)}
             promptPayConfig={promptPayConfig}
+            isCustomerMode={isCustomerQrView}
           />
         )}
 
-        {screen === 'kitchen' && (
+        {!isCustomerQrView && effectiveScreen === 'kitchen' && (
           <KitchenView
             orders={kitchenOrders}
             baseServedTotal={BASE_SERVED_TOTAL}
@@ -1242,10 +1442,11 @@ export default function App() {
             onToggleSound={handleToggleSound}
             onStopAlarm={handleStopAlarm}
             onTestAlarm={handleTestAlarm}
+            readOnly={isMobilePasswordAdmin}
           />
         )}
 
-        {screen === 'tables' && (
+        {!isCustomerQrView && effectiveScreen === 'tables' && (
           <TablesView
             tables={tables}
             baseUrl={promptPayConfig.baseUrl}
@@ -1254,10 +1455,11 @@ export default function App() {
             onOpenTableForOrdering={handleOpenTableForOrdering}
             addTableModalOpen={addTableModalOpen}
             onCloseAddTableModal={() => setAddTableModalOpen(false)}
+            readOnly={isMobilePasswordAdmin}
           />
         )}
 
-        {screen === 'admin' && (
+        {!isCustomerQrView && effectiveScreen === 'admin' && (
           <AdminView
             menuItems={menuItems}
             tables={tables}
@@ -1281,9 +1483,20 @@ export default function App() {
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
             onSeedDatabase={handleSeedDatabase}
+            mobileAdminMode={isMobilePasswordAdmin}
+            mobileAdminSyncedAt={mobileAdminSyncedAt}
+            mobileAdminSyncing={mobileAdminSyncing}
+            onRefreshMobileAdmin={() => void refreshMobileAdminSnapshot()}
+            onExitMobileAdmin={handleExitMobileAdmin}
           />
         )}
       </main>
+
+      <MobileAdminModal
+        open={mobileAdminModalOpen}
+        onClose={() => setMobileAdminModalOpen(false)}
+        onAuthenticated={handleMobileAdminAuthenticated}
+      />
 
       {/* Action Toast Feedback */}
       {toast && (
@@ -1291,7 +1504,7 @@ export default function App() {
           role="status"
           aria-live="polite"
           className={`fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-lg bg-inverse-surface text-inverse-on-surface text-sm font-medium shadow-lg whitespace-nowrap pointer-events-none ${
-            screen === 'order' ? 'bottom-20' : 'bottom-6'
+            effectiveScreen === 'order' ? 'bottom-20' : 'bottom-6'
           }`}
         >
           {toast}

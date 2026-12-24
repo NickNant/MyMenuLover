@@ -26,6 +26,7 @@ interface KitchenViewProps {
   onToggleSound?: () => void;
   onStopAlarm?: () => void;
   onTestAlarm?: () => void;
+  readOnly?: boolean;
 }
 
 type KitchenFilter = 'all' | 'cooking' | 'served';
@@ -55,6 +56,7 @@ export function KitchenView({
   onToggleSound,
   onStopAlarm,
   onTestAlarm,
+  readOnly = false,
 }: KitchenViewProps) {
   const [filter, setFilter] = useState<KitchenFilter>(() => loadKitchenFilter());
 
@@ -278,7 +280,7 @@ export function KitchenView({
                       <label
                         key={item.id}
                         className={`min-h-[56px] flex items-center gap-3 p-3 rounded-lg border transition-colors ${
-                          isServed ? 'cursor-default' : 'cursor-pointer'
+                          isServed || readOnly ? 'cursor-default' : 'cursor-pointer'
                         } ${
                           item.done
                             ? 'bg-success-container/85 border-success/25 text-on-success-container'
@@ -288,8 +290,10 @@ export function KitchenView({
                         <input
                           type="checkbox"
                           checked={item.done}
-                          disabled={isServed}
-                          onChange={() => onToggleItem(order.id, item.id)}
+                          disabled={isServed || readOnly}
+                          onChange={() => {
+                            if (!readOnly) onToggleItem(order.id, item.id);
+                          }}
                           className="sr-only"
                         />
                         <span
@@ -328,6 +332,10 @@ export function KitchenView({
                   {isServed ? (
                     <div className="w-full py-2.5 px-4 rounded-lg bg-surface-container text-on-surface-variant text-center text-sm font-semibold">
                       ดำเนินการส่งอาหารเรียบร้อย
+                    </div>
+                  ) : readOnly ? (
+                    <div className="w-full py-2.5 px-4 rounded-lg bg-surface-low text-on-surface-variant text-center text-sm font-semibold">
+                      กำลังเตรียมอาหาร ({doneItems}/{totalItems})
                     </div>
                   ) : (
                     <button
