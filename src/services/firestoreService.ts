@@ -48,6 +48,8 @@ export interface StoreStatsDoc {
   seeded: boolean;
 }
 
+export const GUEST_UID = 'guest-qr';
+
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const VALID_IMG_REGEX = /^(\/src\/assets\/images\/|\/uploads\/|https:\/\/).+/;
 const VALID_SLIP_URL_REGEX = /^\/uploads\/slips\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/;
@@ -57,6 +59,36 @@ const VALID_PROMPTPAY_REGEX = /^(|[0-9]{10}|[0-9]{13}|[0-9]{15})$/;
 export function sanitizeId(raw: string, fallback = 'item'): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64);
   return VALID_ID_REGEX.test(cleaned) && cleaned.length > 0 ? cleaned : fallback;
+}
+
+export function generateUniqueOrderId(isAdmin: boolean, nextOrderNum: number): string {
+  if (isAdmin) {
+    return `ORD-${nextOrderNum}`;
+  }
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `ORD-${hh}${mm}-${rand}`;
+}
+
+export function generateUniquePaymentId(): string {
+  const rand = Math.random().toString(36).slice(2, 5);
+  return `pay-${Date.now().toString(36)}-${rand}`;
+}
+
+function sanitizeTicketItems(items: KitchenOrder['items']) {
+  return items.slice(0, 30).map((item, idx) => ({
+    id: sanitizeId(String(item.id || `item-${idx}`), `item-${idx}`),
+    name: clampStr(String(item.name || 'เมนู'), 100),
+    note: clampStr(String(item.note ?? ''), 200),
+    qty: Math.max(1, Math.min(999, Math.round(Number(item.qty) || 1))),
+    done: Boolean(item.done),
+    ...(typeof item.price === 'number' && Number.isFinite(item.price)
+      ? { price: Math.max(0, Math.min(100000, item.price)) }
+      : {}),
+    ...(item.category ? { category: item.category } : {}),
+  }));
 }
 
 export function getTableDocId(tableId: number): string {
@@ -394,8 +426,8 @@ export async function createKitchenOrderInDb(
       tableDocId: getTableDocId(order.tableId),
       timeLabel: clampStr(order.timeLabel, 40) || 'เมื่อสักครู่',
       status: 'cooking',
-      items: order.items.slice(0, 30),
-      createdByUid: uid,
+      items: sanitizeTicketItems(order.items),
+      createdByUid: sanitizeId(uid, GUEST_UID),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -411,7 +443,7 @@ export async function updateKitchenOrderInDb(
   const path = `kitchenOrders/${docId}`;
   try {
     await updateDoc(doc(db, 'kitchenOrders', docId), {
-      items: order.items.slice(0, 30),
+      items: sanitizeTicketItems(order.items),
       status: order.status,
       timeLabel: clampStr(order.timeLabel, 40),
       updatedAt: serverTimestamp(),

@@ -230,12 +230,14 @@ service cloud.firestore {
     match /kitchenOrders/{orderId} {
       allow get: if isValidId(orderId) && isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(orderId) && isValidKitchenOrder(incoming()) &&
-        incoming().createdByUid == request.auth.uid &&
+      allow create: if isValidId(orderId) && isValidKitchenOrder(incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (incoming().status == 'cooking' || isAdmin()) &&
-        exists(/databases/$(database)/documents/tables/$(incoming().tableDocId));
+        exists(/databases/$(database)/documents/tables/$(incoming().tableDocId)) &&
+        (
+          (isVerifiedUser() && incoming().createdByUid == request.auth.uid && (incoming().status == 'cooking' || isAdmin())) ||
+          (!isSignedIn() && incoming().createdByUid == 'guest-qr' && incoming().status == 'cooking')
+        );
       allow update: if isValidKitchenOrder(incoming()) && isVerifiedUser() && isValidId(orderId) &&
         incoming().id == existing().id &&
         incoming().createdByUid == existing().createdByUid &&
@@ -251,10 +253,13 @@ service cloud.firestore {
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
-        incoming().createdByUid == request.auth.uid &&
+      allow create: if isValidId(paymentId) && isValidPaymentRecord(incoming()) &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          (isVerifiedUser() && incoming().createdByUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().createdByUid == 'guest-qr')
+        );
       allow update: if isValidPaymentRecord(incoming()) && isVerifiedUser() && isValidId(paymentId) &&
         incoming().id == existing().id &&
         incoming().orderId == existing().orderId &&
@@ -270,9 +275,12 @@ service cloud.firestore {
     match /slips/{slipId} {
       allow get: if isValidId(slipId) && isVerifiedUser() && (existing().uploadedByUid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (existing().uploadedByUid == request.auth.uid || isAdmin());
-      allow create: if isVerifiedUser() && isValidId(slipId) && isValidSlipMetadata(incoming()) &&
-        incoming().uploadedByUid == request.auth.uid &&
-        incoming().createdAt == request.time;
+      allow create: if isValidId(slipId) && isValidSlipMetadata(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          (isVerifiedUser() && incoming().uploadedByUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().uploadedByUid == 'guest-qr')
+        );
       allow update: if false;
       allow delete: if isValidId(slipId) && isAdmin();
     }

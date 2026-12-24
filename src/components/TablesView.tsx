@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Copy, Download, ExternalLink, QrCode } from 'lucide-react';
 import { DiningTable, ZoneName } from '../types';
 import { CAFE_IMAGES, ZONE_NAMES } from '../data/initialData';
@@ -26,7 +26,25 @@ export function TablesView({
   addTableModalOpen,
   onCloseAddTableModal,
 }: TablesViewProps) {
-  const [activeZone, setActiveZone] = useState<'ทั้งหมด' | ZoneName>('ทั้งหมด');
+  const [activeZone, setActiveZone] = useState<'ทั้งหมด' | ZoneName>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('porjai_tables_zone');
+      if (saved === 'ทั้งหมด' || ZONE_NAMES.includes(saved as ZoneName)) {
+        return saved as 'ทั้งหมด' | ZoneName;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'ทั้งหมด';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('porjai_tables_zone', activeZone);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeZone]);
   const [previewTable, setPreviewTable] = useState<DiningTable | null>(null);
   const [ordersTable, setOrdersTable] = useState<DiningTable | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);

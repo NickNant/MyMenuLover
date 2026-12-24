@@ -1,5 +1,15 @@
-import { useState, useMemo } from 'react';
-import { BellRing, Check, CheckCircle2, Hourglass } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import {
+  BellOff,
+  BellRing,
+  Check,
+  CheckCircle2,
+  Database,
+  Hourglass,
+  Loader2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { KitchenOrder } from '../types';
 
 interface KitchenViewProps {
@@ -7,17 +17,54 @@ interface KitchenViewProps {
   baseServedTotal: number;
   onToggleItem: (orderId: string, itemId: string) => void;
   onMarkServed: (orderId: string) => void;
+  needsSeed?: boolean;
+  seeding?: boolean;
+  onSeedDatabase?: () => void;
+  alarmActive?: boolean;
+  alarmOrderIds?: string[];
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  onStopAlarm?: () => void;
+  onTestAlarm?: () => void;
 }
 
 type KitchenFilter = 'all' | 'cooking' | 'served';
+const KITCHEN_FILTER_KEY = 'porjai_kitchen_filter';
+
+function loadKitchenFilter(): KitchenFilter {
+  try {
+    const saved = window.sessionStorage.getItem(KITCHEN_FILTER_KEY);
+    if (saved === 'all' || saved === 'cooking' || saved === 'served') return saved;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'all';
+}
 
 export function KitchenView({
   orders,
   baseServedTotal,
   onToggleItem,
   onMarkServed,
+  needsSeed = false,
+  seeding = false,
+  onSeedDatabase,
+  alarmActive = false,
+  alarmOrderIds = [],
+  soundEnabled = true,
+  onToggleSound,
+  onStopAlarm,
+  onTestAlarm,
 }: KitchenViewProps) {
-  const [filter, setFilter] = useState<KitchenFilter>('all');
+  const [filter, setFilter] = useState<KitchenFilter>(() => loadKitchenFilter());
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(KITCHEN_FILTER_KEY, filter);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [filter]);
 
   const counts = useMemo(() => {
     const cooking = orders.filter((o) => o.status === 'cooking').length;
@@ -32,6 +79,63 @@ export function KitchenView({
 
   return (
     <div className="max-w-6xl mx-auto w-full px-4 md:px-6 py-5 flex flex-col gap-5">
+      {/* Continuous New Order Alarm Banner (Sticky until someone clicks Stop) */}
+      {alarmActive && (
+        <section
+          role="alert"
+          aria-live="assertive"
+          className="sticky top-14 md:top-16 z-20 rounded-xl bg-secondary text-on-secondary p-4 shadow-lg border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+              <BellRing className="w-5 h-5 animate-bounce" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-base font-bold leading-snug">
+                มีออเดอร์ใหม่เข้าครัว!
+              </p>
+              <p className="text-xs sm:text-sm opacity-95 mt-0.5 truncate">
+                {alarmOrderIds.length > 0
+                  ? `เลขออเดอร์: ${alarmOrderIds.map((id) => `#${id}`).join(', ')} · เสียงจะดังต่อเนื่องจนกว่าจะกดหยุด`
+                  : 'กำลังทดสอบเสียงแจ้งเตือน · กดปุ่มหยุดเพื่อปิดเสียง'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onStopAlarm}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-surface-lowest text-secondary hover:bg-surface-low text-sm font-bold whitespace-nowrap shrink-0 shadow-sm transition-colors cursor-pointer"
+          >
+            <BellOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>หยุดเสียงแจ้งเตือน</span>
+          </button>
+        </section>
+      )}
+
+      {needsSeed && onSeedDatabase && (
+        <section className="rounded-xl bg-warning-container text-on-warning-container border border-warning/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Database className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold">ยังไม่ได้นำเข้าข้อมูลโต๊ะและเมนูลง Firebase</p>
+              <p className="text-xs opacity-90 mt-0.5">
+                กดปุ่มนี้ครั้งเดียวเพื่อรับออเดอร์จากมือถือลูกค้าแบบเรียลไทม์
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={onSeedDatabase}
+            className="self-start sm:self-center min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {seeding && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+            <span>{seeding ? 'กำลังนำเข้า...' : 'นำเข้าข้อมูลเริ่มต้น'}</span>
+          </button>
+        </section>
+      )}
+
       {/* Screen Intro & Live Summary */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -43,7 +147,36 @@ export function KitchenView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={soundEnabled}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'border-primary/40 bg-primary/5 text-primary hover:bg-primary/10'
+                  : 'border-outline-variant bg-surface-lowest text-on-surface-variant hover:bg-surface-low'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{soundEnabled ? 'เสียงแจ้งเตือนเปิดอยู่' : 'ปิดเสียงแจ้งเตือน'}</span>
+            </button>
+          )}
+          {onTestAlarm && !alarmActive && (
+            <button
+              type="button"
+              onClick={onTestAlarm}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <BellRing className="w-4 h-4 shrink-0 text-secondary" aria-hidden="true" />
+              <span>ทดสอบเสียง</span>
+            </button>
+          )}
           <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-warning-container text-on-warning-container text-sm font-semibold">
             <Hourglass className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="font-mono tabular-nums">กำลังปรุง {counts.cooking} โต๊ะ</span>
@@ -107,10 +240,16 @@ export function KitchenView({
 
             const statusLabel = isServed ? 'ส่งอาหารแล้ว' : allDone ? 'พร้อมเสิร์ฟ' : 'กำลังปรุง';
 
+            const isNewAlert = alarmActive && alarmOrderIds.includes(order.id);
+
             return (
               <article
                 key={order.id}
-                className="h-full rounded-xl bg-surface-lowest border border-outline-variant/80 p-4 flex flex-col justify-between gap-4"
+                className={`h-full rounded-xl bg-surface-lowest p-4 flex flex-col justify-between gap-4 border transition-colors ${
+                  isNewAlert
+                    ? 'border-secondary ring-2 ring-secondary/25'
+                    : 'border-outline-variant/80'
+                }`}
               >
                 <div>
                   <header className="flex items-start justify-between gap-2 pb-3 border-b border-outline-variant/60">

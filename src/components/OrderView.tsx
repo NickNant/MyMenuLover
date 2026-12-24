@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, ChangeEvent } from 'react';
+import { useEffect, useState, useMemo, useRef, ChangeEvent } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -10,7 +10,6 @@ import {
   Plus,
   QrCode,
   Trash2,
-  UtensilsCrossed,
   BadgeCheck,
   MessageSquareText,
   Download,
@@ -27,6 +26,7 @@ import { compressImageFile, uploadPaymentSlip } from '../utils/slipUpload';
 import { FoodImage } from './FoodImage';
 import { QrCodeSvg } from './QrCodeSvg';
 import { Modal } from './Modal';
+import { DishPreviewView } from './DishPreviewView';
 
 interface OrderViewProps {
   menuItems: MenuItem[];
@@ -65,10 +65,34 @@ export function OrderView({
   onClosePaymentModal,
   promptPayConfig,
 }: OrderViewProps) {
-  const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>('ทั้งหมด');
+  const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('porjai_order_cat');
+      if (saved === 'ทั้งหมด' || MENU_CATEGORIES.includes(saved as MenuCategory)) {
+        return saved as 'ทั้งหมด' | MenuCategory;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'ทั้งหมด';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('porjai_order_cat', activeCategory);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeCategory]);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [expandedNoteId, setExpandedNoteId] = useState<number | null>(null);
   const [paidSuccess, setPaidSuccess] = useState(false);
+  const [selectedDishId, setSelectedDishId] = useState<number | null>(null);
+
+  const selectedDish = useMemo(
+    () => (selectedDishId !== null ? menuItems.find((m) => m.id === selectedDishId) ?? null : null),
+    [menuItems, selectedDishId]
+  );
 
   const [slipDataUrl, setSlipDataUrl] = useState<string | null>(null);
   const [slipUploading, setSlipUploading] = useState(false);
@@ -218,7 +242,7 @@ export function OrderView({
   return (
     <div className="max-w-5xl mx-auto w-full px-4 md:px-6 pt-5 pb-28 flex flex-col gap-5">
       {/* Table Welcome Banner */}
-      <section className="rounded-xl bg-primary text-on-primary p-5 md:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section className="rounded-xl bg-primary text-on-primary p-5 md:p-6 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-on-primary-container">
             <span>ยินดีต้อนรับสู่</span>
@@ -249,9 +273,11 @@ export function OrderView({
           </p>
         </div>
 
-        <div className="hidden sm:flex w-14 h-14 rounded-xl bg-primary-container/80 items-center justify-center shrink-0">
-          <UtensilsCrossed className="w-7 h-7 text-on-primary-container" aria-hidden="true" />
-        </div>
+        <img
+          src="/src/assets/images/logo.png"
+          alt="โลโก้พอใจ คาเฟ่"
+          className="w-16 h-16 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-2xl object-cover shrink-0 shadow-md ring-2 ring-white/25"
+        />
       </section>
 
       {/* Order Sent Confirmation Banner */}
@@ -279,9 +305,12 @@ export function OrderView({
         </section>
       )}
 
-      {/* Category Filter Tabs */}
-      <nav aria-label="หมวดหมู่อาหาร" className="overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
-        <div className="flex items-center gap-2 w-max py-0.5">
+      {/* Sticky Category Filter Tabs */}
+      <nav
+        aria-label="หมวดหมู่อาหาร"
+        className="sticky top-14 md:top-16 z-20 -mx-4 px-4 md:-mx-6 md:px-6 py-2.5 bg-surface/95 backdrop-blur-md border-b border-outline-variant/65 overflow-x-auto no-scrollbar"
+      >
+        <div className="flex items-center gap-2 w-max">
           {(['ทั้งหมด', ...MENU_CATEGORIES] as const).map((cat) => {
             const isSelected = activeCategory === cat;
             return (
@@ -328,13 +357,24 @@ export function OrderView({
               }`}
             >
               <div className="flex items-start gap-3.5">
-                <FoodImage
-                  src={item.img}
-                  alt={item.name}
-                  className="w-22 h-22 sm:w-24 sm:h-24 rounded-lg shrink-0"
-                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedDishId(item.id)}
+                  aria-label={`ดูรูปใหญ่ ${item.name}`}
+                  className="shrink-0 rounded-lg overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-primary hover:opacity-90 transition-opacity"
+                >
+                  <FoodImage
+                    src={item.img}
+                    alt={item.name}
+                    className="w-22 h-22 sm:w-24 sm:h-24 rounded-lg shrink-0"
+                  />
+                </button>
                 <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[88px] sm:min-h-[96px]">
-                  <div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDishId(item.id)}
+                    className="text-left w-full cursor-pointer group"
+                  >
                     <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
                       <span>{item.category}</span>
                       {isUnavailable && (
@@ -344,13 +384,13 @@ export function OrderView({
                         </>
                       )}
                     </div>
-                    <h3 className="text-base font-semibold text-on-surface mt-0.5 leading-snug">
+                    <h3 className="text-base font-semibold text-on-surface mt-0.5 leading-snug group-hover:text-primary transition-colors">
                       {item.name}
                     </h3>
                     <p className="text-sm text-on-surface-variant mt-0.5 line-clamp-2 leading-relaxed">
                       {item.desc}
                     </p>
-                  </div>
+                  </button>
 
                   <div className="flex items-center justify-between gap-2 mt-2.5">
                     <span className="font-mono text-base font-semibold text-secondary tabular-nums">
@@ -658,6 +698,16 @@ export function OrderView({
           )}
         </div>
       </Modal>
+
+      {/* Full-Screen Large Food Photo Viewer with Back Button & Mobile System Back */}
+      <DishPreviewView
+        item={selectedDish}
+        entry={selectedDish ? cart[selectedDish.id] : undefined}
+        showOrderControls
+        onChangeQty={onChangeQty}
+        onChangeNote={onChangeNote}
+        onClose={() => setSelectedDishId(null)}
+      />
     </div>
   );
 }

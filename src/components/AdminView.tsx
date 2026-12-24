@@ -37,6 +37,7 @@ import { compressImageFile, formatBytes, uploadMenuImage } from '../utils/slipUp
 import { FoodImage } from './FoodImage';
 import { Modal } from './Modal';
 import { QrCodeSvg } from './QrCodeSvg';
+import { DishPreviewView } from './DishPreviewView';
 
 interface AdminViewProps {
   menuItems: MenuItem[];
@@ -87,7 +88,24 @@ export function AdminView({
   onSignOut,
   onSeedDatabase,
 }: AdminViewProps) {
-  const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>('ทั้งหมด');
+  const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('porjai_admin_cat');
+      if (saved === 'ทั้งหมด' || MENU_CATEGORIES.includes(saved as MenuCategory)) {
+        return saved as 'ทั้งหมด' | MenuCategory;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'ทั้งหมด';
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('porjai_admin_cat', activeCategory);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeCategory]);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [previewSlip, setPreviewSlip] = useState<{
     url: string;
@@ -96,6 +114,11 @@ export function AdminView({
     subtitle?: string;
   } | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [previewDishId, setPreviewDishId] = useState<number | null>(null);
+  const previewDish = useMemo(
+    () => (previewDishId !== null ? menuItems.find((m) => m.id === previewDishId) ?? null : null),
+    [menuItems, previewDishId]
+  );
 
   const handleCopyUrl = async (url: string) => {
     const full = url.startsWith('http') ? url : `${window.location.origin}${url}`;
@@ -708,26 +731,37 @@ export function AdminView({
               key={item.id}
               className="h-full rounded-lg bg-surface-low border border-outline-variant/65 p-3.5 flex items-start gap-3.5"
             >
-              <FoodImage
-                src={item.img}
-                alt={item.name}
-                className={`w-20 h-20 rounded-lg shrink-0 ${item.available ? '' : 'grayscale opacity-65'}`}
-              />
+              <button
+                type="button"
+                onClick={() => setPreviewDishId(item.id)}
+                aria-label={`ดูรูปใหญ่ ${item.name}`}
+                className="shrink-0 rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                <FoodImage
+                  src={item.img}
+                  alt={item.name}
+                  className={`w-20 h-20 rounded-lg shrink-0 ${item.available ? '' : 'grayscale opacity-65'}`}
+                />
+              </button>
               <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[80px]">
-                <div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDishId(item.id)}
+                  className="text-left w-full cursor-pointer group"
+                >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="text-on-surface-variant">{item.category}</span>
                     <span className="font-mono font-semibold text-secondary tabular-nums">
                       ฿{item.price.toLocaleString('en-US')}
                     </span>
                   </div>
-                  <h3 className="text-sm font-semibold text-on-surface mt-1 leading-snug">
+                  <h3 className="text-sm font-semibold text-on-surface mt-1 leading-snug group-hover:text-primary transition-colors">
                     {item.name}
                   </h3>
                   <p className="text-xs text-on-surface-variant mt-0.5 line-clamp-2 leading-relaxed">
                     {item.desc}
                   </p>
-                </div>
+                </button>
 
                 <div className="mt-2 pt-1.5 flex items-center justify-between">
                   <button
@@ -924,6 +958,12 @@ export function AdminView({
           </div>
         )}
       </Modal>
+
+      <DishPreviewView
+        item={previewDish}
+        showOrderControls={false}
+        onClose={() => setPreviewDishId(null)}
+      />
     </div>
   );
 }

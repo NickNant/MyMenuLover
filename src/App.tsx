@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, QrCode, UtensilsCrossed } from 'lucide-react';
 import {
   AppScreen,
@@ -41,7 +41,9 @@ import {
   createPaymentInDb,
   createTableInDb,
   deleteSlipMetadataInDb,
-  fetchPublicCatalog,
+  generateUniqueOrderId,
+  generateUniquePaymentId,
+  GUEST_UID,
   normalizeDocToMenu,
   normalizeDocToOrder,
   normalizeDocToPayment,
@@ -56,12 +58,59 @@ import {
   updateTableInDb,
 } from './services/firestoreService';
 import { deleteSavedSlip, fetchSavedSlips } from './utils/slipUpload';
+import {
+  startKitchenAlarmLoop,
+  stopKitchenAlarmLoop,
+  unlockKitchenAudio,
+} from './utils/kitchenAlarm';
 import { OrderView } from './components/OrderView';
 import { KitchenView } from './components/KitchenView';
 import { TablesView } from './components/TablesView';
 import { AdminView } from './components/AdminView';
 
 const STORAGE_KEY = 'porjai_cafe_state_v1';
+const SCREEN_STORAGE_KEY = 'porjai_cafe_screen';
+const ACTIVE_TABLE_STORAGE_KEY = 'porjai_cafe_active_table';
+const VALID_SCREENS: AppScreen[] = ['order', 'kitchen', 'tables', 'admin'];
+
+function isValidScreen(value: string | null | undefined): value is AppScreen {
+  return Boolean(value && VALID_SCREENS.includes(value as AppScreen));
+}
+
+function resolveInitialScreen(): AppScreen {
+  if (typeof window === 'undefined') return 'order';
+  const params = new URLSearchParams(window.location.search);
+  const pageParam = params.get('page');
+  if (isValidScreen(pageParam)) return pageParam;
+  // Opening a table QR link without an explicit page always goes to ordering
+  if (params.get('table')) return 'order';
+  try {
+    const savedSession = window.sessionStorage.getItem(SCREEN_STORAGE_KEY);
+    if (isValidScreen(savedSession)) return savedSession;
+    const savedLocal = window.localStorage.getItem(SCREEN_STORAGE_KEY);
+    if (isValidScreen(savedLocal)) return savedLocal;
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'order';
+}
+
+function updateUrlParams(updates: Record<string, string | null>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    for (const [key, val] of Object.entries(updates)) {
+      if (val === null || val === '') {
+        url.searchParams.delete(key);
+      } else {
+        url.searchParams.set(key, val);
+      }
+    }
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Ignore URL update errors
+  }
+}
 
 interface PersistedState {
   menuItems: MenuItem[];
@@ -158,7 +207,7 @@ const NAV_ITEMS: Array<{ id: AppScreen; label: string }> = [
 export default function App() {
   const [initial] = useState<PersistedState>(() => loadInitialState());
 
-  const [screen, setScreen] = useState<AppScreen>('order');
+  const [screen, setScreen] = useState<AppScreen>(() => resolveInitialScreen());
   const [menuItems, setMenuItems] = useState<MenuItem[]>(initial.menuItems);
   const [tables, setTables] = useState<DiningTable[]>(initial.tables);
   const [kitchenOrders, setKitchenOrders] = useState<KitchenOrder[]>(initial.kitchenOrders);
@@ -175,9 +224,114 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isDbSeeded, setIsDbSeeded] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [alarmActive, setAlarmActive] = useState(false);
+  const [alarmOrderIds, setAlarmOrderIds] = useState<string[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('porjai_kitchen_sound');
+      if (saved === 'off') return false;
+    } catch {
+      // Ignore storage errors
+    }
+    return true;
+  });
 
   useEffect(() => {
     fetchSavedSlips().then(setSlips);
+  }, []);
+
+  // Unlock Web Audio on first user gesture so incoming kitchen orders can ring immediately
+  useEffect(() => {
+    const handleUnlock = () => {
+      void unlockKitchenAudio();
+    };
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock);
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, []);
+
+  // Ring continuously while on Kitchen screen until someone clicks Stop
+  useEffect(() => {
+    let cancelled = false;
+    if (screen === 'kitchen' && alarmActive && soundEnabled) {
+      void unlockKitchenAudio().then(() => {
+        if (!cancelled) {
+          startKitchenAlarmLoop();
+        }
+      });
+    } else {
+      stopKitchenAlarmLoop();
+    }
+    return () => {
+      cancelled = true;
+      stopKitchenAlarmLoop();
+    };
+  }, [screen, alarmActive, soundEnabled]);
+
+  const handleStopAlarm = () => {
+    stopKitchenAlarmLoop();
+    setAlarmActive(false);
+    setAlarmOrderIds([]);
+  };
+
+  const handleToggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('porjai_kitchen_sound', next ? 'on' : 'off');
+      } catch {
+        // Ignore storage errors
+      }
+      if (next) {
+        void unlockKitchenAudio();
+        setToast('เปิดเสียงแจ้งเตือนห้องครัวแล้ว');
+      } else {
+        stopKitchenAlarmLoop();
+        setToast('ปิดเสียงแจ้งเตือนห้องครัวแล้ว');
+      }
+      return next;
+    });
+  };
+
+  const handleTestAlarm = () => {
+    setSoundEnabled(true);
+    try {
+      window.localStorage.setItem('porjai_kitchen_sound', 'on');
+    } catch {
+      // Ignore storage errors
+    }
+    void unlockKitchenAudio().then(() => {
+      setAlarmOrderIds([]);
+      setAlarmActive(true);
+    });
+  };
+
+  const seenOrderIdsRef = useRef<Set<string> | null>(null);
+  const seenPaymentIdsRef = useRef<Set<string> | null>(null);
+
+  const navigateToScreen = (nextScreen: AppScreen) => {
+    setScreen(nextScreen);
+    try {
+      window.sessionStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
+      window.localStorage.setItem(SCREEN_STORAGE_KEY, nextScreen);
+    } catch {
+      // Ignore storage errors
+    }
+    updateUrlParams({ page: nextScreen });
+  };
+
+  // Sync URL with the resolved initial screen so refreshes always stay on the exact same page
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(SCREEN_STORAGE_KEY, screen);
+      window.localStorage.setItem(SCREEN_STORAGE_KEY, screen);
+    } catch {
+      // Ignore storage errors
+    }
+    updateUrlParams({ page: screen });
   }, []);
 
   // Track Google authentication state & admin role
@@ -191,27 +345,67 @@ export default function App() {
     return unsubscribe;
   }, []);
 
-  // Load public non-sensitive catalog once on boot (menuItems, tables, public settings)
+  // Real-time public catalog sync (menu availability, tables, public settings) for all devices including mobile guests
   useEffect(() => {
-    let active = true;
-    fetchPublicCatalog()
-      .then(({ menuItems: dbMenu, tables: dbTables, publicSettings }) => {
-        if (!active) return;
-        if (dbMenu.length > 0) setMenuItems(dbMenu);
-        if (dbTables.length > 0) setTables(dbTables);
-        if (publicSettings) {
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'menuItems'), where('isPublic', '==', true), limit(60)),
+        (snap) => {
+          if (snap.empty) return;
+          setMenuItems(
+            snap.docs.map((d) => normalizeDocToMenu(d.data())).sort((a, b) => a.id - b.id)
+          );
+        },
+        () => {
+          // Storefront gracefully stays on local catalog if not seeded yet
+        }
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'tables'), where('isPublic', '==', true), limit(50)),
+        (snap) => {
+          if (snap.empty) return;
+          const dbTables = snap.docs
+            .map((d) => normalizeDocToTable(d.data()))
+            .sort((a, b) => a.id - b.id);
+          setTables(dbTables);
+        },
+        () => {
+          // Storefront gracefully stays on local tables if not seeded yet
+        }
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'settings', 'public'),
+        (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
           setPromptPayConfig((prev) => ({
             ...prev,
-            accountName: publicSettings.accountName || prev.accountName,
-            baseUrl: publicSettings.baseUrl || prev.baseUrl,
+            accountName:
+              typeof data.accountName === 'string' && data.accountName.trim()
+                ? data.accountName
+                : prev.accountName,
+            baseUrl:
+              typeof data.baseUrl === 'string' && data.baseUrl.trim()
+                ? data.baseUrl
+                : prev.baseUrl,
           }));
+        },
+        () => {
+          // Ignore before initial seed
         }
-      })
-      .catch(() => {
-        // Storefront gracefully continues with initial catalog if not seeded yet
-      });
+      )
+    );
+
     return () => {
-      active = false;
+      for (const unsub of unsubs) unsub();
     };
   }, []);
 
@@ -246,8 +440,27 @@ export default function App() {
         onSnapshot(
           query(collection(db, 'kitchenOrders'), orderBy('createdAt', 'desc'), limit(50)),
           (snap) => {
-            if (snap.empty) return;
-            setKitchenOrders(snap.docs.map((d) => normalizeDocToOrder(d.data())));
+            if (snap.empty) {
+              seenOrderIdsRef.current = new Set();
+              return;
+            }
+            const incomingOrders = snap.docs.map((d) => normalizeDocToOrder(d.data()));
+            if (seenOrderIdsRef.current !== null) {
+              const newCookingOrders = incomingOrders.filter(
+                (o) => o.status === 'cooking' && !seenOrderIdsRef.current!.has(o.id)
+              );
+              if (newCookingOrders.length > 0) {
+                const newestCooking = newCookingOrders[0];
+                setToast(`ออเดอร์ใหม่ #${newestCooking.id} · ${newestCooking.table}`);
+                setAlarmOrderIds((prev) => {
+                  const merged = new Set([...newCookingOrders.map((o) => o.id), ...prev]);
+                  return Array.from(merged);
+                });
+                setAlarmActive(true);
+              }
+            }
+            seenOrderIdsRef.current = new Set(incomingOrders.map((o) => o.id));
+            setKitchenOrders(incomingOrders);
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'kitchenOrders')
         )
@@ -256,8 +469,23 @@ export default function App() {
         onSnapshot(
           query(collection(db, 'payments'), orderBy('createdAt', 'desc'), limit(50)),
           (snap) => {
-            if (snap.empty) return;
-            setPayments(snap.docs.map((d) => normalizeDocToPayment(d.data())));
+            if (snap.empty) {
+              seenPaymentIdsRef.current = new Set();
+              return;
+            }
+            const incomingPayments = snap.docs.map((d) => normalizeDocToPayment(d.data()));
+            if (seenPaymentIdsRef.current !== null) {
+              const newestPayment = incomingPayments.find(
+                (p) => !seenPaymentIdsRef.current!.has(p.id)
+              );
+              if (newestPayment) {
+                setToast(
+                  `รับชำระเงินใหม่ #${newestPayment.orderId} · ฿${newestPayment.amount.toLocaleString('en-US')}`
+                );
+              }
+            }
+            seenPaymentIdsRef.current = new Set(incomingPayments.map((p) => p.id));
+            setPayments(incomingPayments);
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'payments')
         )
@@ -268,13 +496,7 @@ export default function App() {
           (snap) => {
             if (snap.empty) return;
             const dbSlips = snap.docs.map((d) => normalizeDocToSlip(d.data()));
-            setSlips((prev) => {
-              const map = new Map<string, SlipRecord>();
-              for (const s of [...dbSlips, ...prev]) {
-                if (s.fileName && !map.has(s.fileName)) map.set(s.fileName, s);
-              }
-              return Array.from(map.values());
-            });
+            setSlips(dbSlips);
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'slips')
         )
@@ -340,8 +562,29 @@ export default function App() {
       const matched = initial.tables.find((t) => t.code.toLowerCase() === code.toLowerCase());
       if (matched) return matched.id;
     }
+    try {
+      const saved = Number(window.localStorage.getItem(ACTIVE_TABLE_STORAGE_KEY));
+      if (Number.isFinite(saved) && initial.tables.some((t) => t.id === saved)) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
     return 4;
   });
+
+  const handleSelectTable = (tableId: number) => {
+    setActiveTableId(tableId);
+    try {
+      window.localStorage.setItem(ACTIVE_TABLE_STORAGE_KEY, String(tableId));
+    } catch {
+      // Ignore storage errors
+    }
+    const matched = tables.find((t) => t.id === tableId);
+    if (matched) {
+      updateUrlParams({ table: matched.code });
+    }
+  };
 
   // Pre-seed initial cart matching the Stitch Customer Ordering screen
   const [cart, setCart] = useState<Record<number, CartEntry>>({
@@ -424,8 +667,10 @@ export default function App() {
 
     if (orderedEntries.length === 0 || !activeTable) return null;
 
-    const orderId = `ORD-${nextOrderNum}`;
-    setNextOrderNum((n) => n + 1);
+    const orderId = generateUniqueOrderId(isAdmin && isDbSeeded, nextOrderNum);
+    if (isAdmin && isDbSeeded) {
+      setNextOrderNum((n) => n + 1);
+    }
 
     const ticketItems = orderedEntries.map(({ item, entry }, idx) => ({
       id: `${orderId}-${idx}-${Date.now()}`,
@@ -476,31 +721,36 @@ export default function App() {
     setCart({});
     setToast(`ส่งออเดอร์ #${orderId} เข้าครัวแล้ว`);
 
-    if (user?.emailVerified && isDbSeeded) {
-      void createKitchenOrderInDb(newTicket, user.uid);
-      if (isAdmin) {
-        const updatedTable = tables.find((t) => t.id === activeTable.id);
-        if (updatedTable) {
-          const addedOrders = orderedEntries.map(({ item, entry }) => ({
-            menuId: item.id,
-            name: item.name,
-            qty: entry.qty,
-            price: item.price,
-            status: 'กำลังปรุง' as const,
-            note: entry.note.trim() || undefined,
-          }));
-          void updateTableInDb({
-            ...updatedTable,
-            status: 'active',
-            orders: [...updatedTable.orders, ...addedOrders],
+    const actorUid = user?.emailVerified ? user.uid : GUEST_UID;
+    createKitchenOrderInDb(newTicket, actorUid)
+      .then(() => {
+        if (isAdmin && isDbSeeded) {
+          const updatedTable = tables.find((t) => t.id === activeTable.id);
+          if (updatedTable) {
+            const addedOrders = orderedEntries.map(({ item, entry }) => ({
+              menuId: item.id,
+              name: item.name,
+              qty: entry.qty,
+              price: item.price,
+              status: 'กำลังปรุง' as const,
+              note: entry.note.trim() || undefined,
+            }));
+            void updateTableInDb({
+              ...updatedTable,
+              status: 'active',
+              orders: [...updatedTable.orders, ...addedOrders],
+            });
+          }
+          void updateStoreStatsInDb({
+            nextOrderNum: nextOrderNum + 1,
+            ...(padThaiOrdered ? { topDishCount: topDishCount + padThaiOrdered.entry.qty } : {}),
           });
         }
-        void updateStoreStatsInDb({
-          nextOrderNum: nextOrderNum + 1,
-          ...(padThaiOrdered ? { topDishCount: topDishCount + padThaiOrdered.entry.qty } : {}),
-        });
-      }
-    }
+      })
+      .catch(() => {
+        setToast('ส่งออเดอร์ในเครื่องแล้ว (กรุณาให้แอดมินกดนำเข้าข้อมูลเริ่มต้นลง Firebase เพื่อซิงก์ข้ามเครื่อง)');
+      });
+
     return orderId;
   };
 
@@ -511,8 +761,8 @@ export default function App() {
   ) => {
     if (amount <= 0 || !activeTable) return;
 
-    const orderId = existingOrderId || `ORD-${nextOrderNum}`;
-    if (!existingOrderId) {
+    const orderId = existingOrderId || generateUniqueOrderId(isAdmin && isDbSeeded, nextOrderNum);
+    if (!existingOrderId && isAdmin && isDbSeeded) {
       setNextOrderNum((n) => n + 1);
     }
 
@@ -522,7 +772,7 @@ export default function App() {
     });
 
     const newPayment: PaymentRecord = {
-      id: `pay-${Date.now()}`,
+      id: generateUniquePaymentId(),
       orderId,
       table: activeTable.name,
       method: slip?.url ? 'PromptPay QR (แนบสลิป)' : 'PromptPay QR',
@@ -586,20 +836,24 @@ export default function App() {
             })
           : categorySales;
 
-    if (user?.emailVerified && isDbSeeded) {
-      void createPaymentInDb(newPayment, user.uid);
-      if (slip?.record) {
-        void saveSlipMetadataInDb(slip.record, user.uid);
-      }
-      if (isAdmin) {
-        void updateStoreStatsInDb({
-          dailyRevenue: dailyRevenue + amount,
-          orderCount: orderCount + 1,
-          nextOrderNum: existingOrderId ? nextOrderNum : nextOrderNum + 1,
-          categorySales: nextCategorySales,
-        });
-      }
-    }
+    const actorUid = user?.emailVerified ? user.uid : GUEST_UID;
+    createPaymentInDb(newPayment, actorUid)
+      .then(() => {
+        if (slip?.record) {
+          void saveSlipMetadataInDb(slip.record, actorUid);
+        }
+        if (isAdmin && isDbSeeded) {
+          void updateStoreStatsInDb({
+            dailyRevenue: dailyRevenue + amount,
+            orderCount: orderCount + 1,
+            nextOrderNum: existingOrderId ? nextOrderNum : nextOrderNum + 1,
+            categorySales: nextCategorySales,
+          });
+        }
+      })
+      .catch(() => {
+        setToast('บันทึกการชำระเงินในเครื่องแล้ว (ไม่สามารถซิงก์ Firebase ได้ชั่วคราว)');
+      });
 
     setToast(`บันทึกการชำระเงิน ฿${amount.toLocaleString('en-US')} เรียบร้อยแล้ว`);
   };
@@ -730,8 +984,8 @@ export default function App() {
   };
 
   const handleOpenTableForOrdering = (tableId: number) => {
-    setActiveTableId(tableId);
-    setScreen('order');
+    handleSelectTable(tableId);
+    navigateToScreen('order');
   };
 
   const handleToggleMenuAvailability = (menuId: number) => {
@@ -866,7 +1120,7 @@ export default function App() {
     return (
       <button
         type="button"
-        onClick={() => setScreen('order')}
+        onClick={() => navigateToScreen('order')}
         className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
       >
         <UtensilsCrossed className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -880,13 +1134,18 @@ export default function App() {
       {/* Unified 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 bg-surface-lowest/95 backdrop-blur-md border-b border-outline-variant/80">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
-          {/* Zone 1: Brand wordmark (single line) */}
+          {/* Zone 1: Brand logo & wordmark (single line) */}
           <button
             type="button"
-            onClick={() => setScreen('order')}
-            className="font-display text-lg md:text-xl font-bold tracking-tight text-primary whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => navigateToScreen('order')}
+            className="inline-flex items-center gap-2.5 font-display text-lg md:text-xl font-bold tracking-tight text-primary whitespace-nowrap shrink-0 cursor-pointer"
           >
-            พอใจ คาเฟ่
+            <img
+              src="/src/assets/images/logo.png"
+              alt="โลโก้พอใจ คาเฟ่"
+              className="w-8 h-8 md:w-9 md:h-9 rounded-lg object-cover shrink-0 shadow-sm"
+            />
+            <span>พอใจ คาเฟ่</span>
           </button>
 
           {/* Zone 2: 4 clean single-line navigation links */}
@@ -897,7 +1156,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setScreen(item.id)}
+                  onClick={() => navigateToScreen(item.id)}
                   className={`relative py-1.5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
@@ -930,7 +1189,7 @@ export default function App() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setScreen(item.id)}
+              onClick={() => navigateToScreen(item.id)}
               className={`relative flex-1 py-2.5 px-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active ? 'text-primary' : 'text-on-surface-variant'
               }`}
@@ -954,13 +1213,13 @@ export default function App() {
             menuItems={menuItems}
             tables={tables}
             activeTableId={activeTableId}
-            onSelectTable={setActiveTableId}
+            onSelectTable={handleSelectTable}
             cart={cart}
             onChangeQty={handleChangeQty}
             onChangeNote={handleChangeNote}
             onSendToKitchen={handleSendToKitchen}
             onConfirmPayment={handleConfirmPayment}
-            onGoToKitchen={() => setScreen('kitchen')}
+            onGoToKitchen={() => navigateToScreen('kitchen')}
             paymentModalOpen={paymentModalOpen}
             onOpenPaymentModal={() => setPaymentModalOpen(true)}
             onClosePaymentModal={() => setPaymentModalOpen(false)}
@@ -974,6 +1233,15 @@ export default function App() {
             baseServedTotal={BASE_SERVED_TOTAL}
             onToggleItem={handleToggleKitchenItem}
             onMarkServed={handleMarkOrderServed}
+            needsSeed={isAdmin && !isDbSeeded}
+            seeding={seeding}
+            onSeedDatabase={handleSeedDatabase}
+            alarmActive={alarmActive}
+            alarmOrderIds={alarmOrderIds}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            onStopAlarm={handleStopAlarm}
+            onTestAlarm={handleTestAlarm}
           />
         )}
 
