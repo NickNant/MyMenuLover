@@ -61,6 +61,18 @@ export interface PaymentRecord {
   amount: number;
   status: 'ชำระแล้ว';
   timestamp: string;
+  slipUrl?: string;
+  slipFileName?: string;
+}
+
+export interface SlipRecord {
+  fileName: string;
+  orderId: string;
+  table: string;
+  amount: number;
+  url: string;
+  uploadedAt: string;
+  sizeBytes: number;
 }
 
 export interface CategorySale {
@@ -72,3 +84,10 @@ export interface CartEntry {
   qty: number;
   note: string;
 }
+
+export interface PromptPayConfig {
+  promptPayId: string;
+  accountName: string;
+  baseUrl: string;
+}
+

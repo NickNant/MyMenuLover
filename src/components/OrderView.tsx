@@ -1,16 +1,29 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, ChangeEvent } from 'react';
 import {
+  Camera,
   CheckCircle2,
   ChefHat,
+  Copy,
+  ImagePlus,
+  Loader2,
   Minus,
   Plus,
   QrCode,
+  Trash2,
   UtensilsCrossed,
   BadgeCheck,
   MessageSquareText,
+  Download,
+  AlertCircle,
 } from 'lucide-react';
-import { CartEntry, DiningTable, MenuCategory, MenuItem } from '../types';
+import { CartEntry, DiningTable, MenuCategory, MenuItem, PromptPayConfig, SlipRecord } from '../types';
 import { MENU_CATEGORIES } from '../data/initialData';
+import {
+  downloadQrPng,
+  generatePromptPayPayload,
+  parsePromptPayId,
+} from '../utils/promptpay';
+import { compressImageFile, uploadPaymentSlip } from '../utils/slipUpload';
 import { FoodImage } from './FoodImage';
 import { QrCodeSvg } from './QrCodeSvg';
 import { Modal } from './Modal';
@@ -24,11 +37,16 @@ interface OrderViewProps {
   onChangeQty: (menuId: number, delta: number) => void;
   onChangeNote: (menuId: number, note: string) => void;
   onSendToKitchen: () => string | null;
-  onConfirmPayment: (amount: number, orderId?: string) => void;
+  onConfirmPayment: (
+    amount: number,
+    orderId?: string,
+    slip?: { url: string; fileName: string; record?: SlipRecord }
+  ) => void;
   onGoToKitchen: () => void;
   paymentModalOpen: boolean;
   onOpenPaymentModal: () => void;
   onClosePaymentModal: () => void;
+  promptPayConfig: PromptPayConfig;
 }
 
 export function OrderView({
@@ -45,11 +63,21 @@ export function OrderView({
   paymentModalOpen,
   onOpenPaymentModal,
   onClosePaymentModal,
+  promptPayConfig,
 }: OrderViewProps) {
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>('ทั้งหมด');
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [expandedNoteId, setExpandedNoteId] = useState<number | null>(null);
   const [paidSuccess, setPaidSuccess] = useState(false);
+
+  const [slipDataUrl, setSlipDataUrl] = useState<string | null>(null);
+  const [slipUploading, setSlipUploading] = useState(false);
+  const [slipError, setSlipError] = useState<string | null>(null);
+  const [savedSlipLink, setSavedSlipLink] = useState<string | null>(null);
+  const [copiedSlipLink, setCopiedSlipLink] = useState(false);
+
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const activeTable = useMemo(
     () => tables.find((t) => t.id === activeTableId) ?? tables[0],
@@ -84,6 +112,16 @@ export function OrderView({
 
   const payableAmount = cartSummary.total > 0 ? cartSummary.total : tableExistingTotal;
 
+  const parsedPromptPay = useMemo(
+    () => parsePromptPayId(promptPayConfig.promptPayId),
+    [promptPayConfig.promptPayId]
+  );
+
+  const promptPayPayload = useMemo(() => {
+    if (!parsedPromptPay) return null;
+    return generatePromptPayPayload(parsedPromptPay.digits, payableAmount);
+  }, [parsedPromptPay, payableAmount]);
+
   const handleSendOrder = () => {
     const orderId = onSendToKitchen();
     if (orderId) {
@@ -94,12 +132,87 @@ export function OrderView({
 
   const handleOpenPay = () => {
     setPaidSuccess(false);
+    setSlipDataUrl(null);
+    setSlipError(null);
+    setSavedSlipLink(null);
+    setCopiedSlipLink(false);
     onOpenPaymentModal();
   };
 
-  const handleConfirmPaid = () => {
-    onConfirmPayment(payableAmount, lastOrderId ?? undefined);
+  const handleSelectSlipPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSlipError(null);
+    try {
+      const compressed = await compressImageFile(file);
+      setSlipDataUrl(compressed);
+    } catch (err) {
+      setSlipError(err instanceof Error ? err.message : 'ไม่สามารถอ่านรูปภาพได้');
+    }
+  };
+
+  const handleConfirmPaid = async () => {
+    setSlipError(null);
+    let slipPayload: { url: string; fileName: string; record?: SlipRecord } | undefined;
+
+    if (slipDataUrl) {
+      setSlipUploading(true);
+      try {
+        const uploaded = await uploadPaymentSlip({
+          dataUrl: slipDataUrl,
+          orderId: lastOrderId || `PAY-${Date.now().toString().slice(-4)}`,
+          table: activeTable?.name ?? 'โต๊ะ 04',
+          tableCode: activeTable?.code ?? 'TBL-04',
+          amount: payableAmount,
+        });
+        slipPayload = {
+          url: uploaded.slip.url,
+          fileName: uploaded.slip.fileName,
+          record: {
+            fileName: uploaded.slip.fileName,
+            orderId: uploaded.slip.orderId,
+            table: uploaded.slip.table,
+            amount: uploaded.slip.amount,
+            url: uploaded.slip.url,
+            uploadedAt: uploaded.slip.uploadedAt,
+            sizeBytes: uploaded.slip.sizeBytes,
+          },
+        };
+        setSavedSlipLink(uploaded.slip.fullUrl || `${window.location.origin}${uploaded.slip.url}`);
+      } catch (err) {
+        setSlipUploading(false);
+        setSlipError(err instanceof Error ? err.message : 'อัปโหลดรูปไม่สำเร็จ');
+        return;
+      }
+      setSlipUploading(false);
+    }
+
+    onConfirmPayment(payableAmount, lastOrderId ?? undefined, slipPayload);
     setPaidSuccess(true);
+  };
+
+  const handleCopySlipLink = async () => {
+    if (!savedSlipLink) return;
+    try {
+      await navigator.clipboard.writeText(savedSlipLink);
+    } catch {
+      // Fallback confirmation for restricted clipboard sandboxes
+    }
+    setCopiedSlipLink(true);
+    window.setTimeout(() => setCopiedSlipLink(false), 2000);
+  };
+
+  const handleDownloadPaymentQr = async () => {
+    if (!promptPayPayload) return;
+    await downloadQrPng(promptPayPayload, {
+      filename: `promptpay-${activeTable?.code ?? 'order'}-${payableAmount}.png`,
+      title: 'Thai QR Payment · พร้อมเพย์',
+      subtitle: `฿${payableAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      footer: `${promptPayConfig.accountName || 'พอใจ คาเฟ่'} · ${activeTable?.name ?? ''}`,
+      headerBg: '#142450',
+      darkColor: '#000000',
+    });
   };
 
   return (
@@ -378,14 +491,15 @@ export function OrderView({
             >
               ปิด
             </button>
-            {!paidSuccess && (
+            {!paidSuccess && (promptPayPayload || slipDataUrl) && (
               <button
                 type="button"
-                disabled={payableAmount <= 0}
+                disabled={payableAmount <= 0 || slipUploading}
                 onClick={handleConfirmPaid}
-                className="px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container disabled:opacity-50 transition-colors cursor-pointer"
               >
-                แจ้งโอนเงินแล้ว
+                {slipUploading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>{slipUploading ? 'กำลังบันทึกรูป...' : 'แจ้งโอนเงินแล้ว'}</span>
               </button>
             )}
           </>
@@ -393,34 +507,153 @@ export function OrderView({
       >
         <div className="flex flex-col items-center gap-4">
           <div className="w-full rounded-lg bg-primary text-on-primary py-2 px-4 text-center text-sm font-semibold">
-            Thai QR Payment · พอใจ คาเฟ่
+            Thai QR Payment · {promptPayConfig.accountName || 'พอใจ คาเฟ่'}
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-lowest border border-outline-variant/80">
-            <QrCodeSvg
-              value={`PROMPTPAY-PORJAI-${activeTable?.code ?? 'TBL-04'}-${payableAmount}`}
-              size={176}
-              label="QR Code ชำระเงินพร้อมเพย์"
-            />
-          </div>
+          {promptPayPayload && parsedPromptPay ? (
+            <>
+              <div className="p-2 rounded-xl bg-surface-lowest border border-outline-variant/80">
+                <QrCodeSvg
+                  value={promptPayPayload}
+                  size={200}
+                  fgColor="#000000"
+                  margin={4}
+                  errorCorrectionLevel="M"
+                  label="QR Code ชำระเงินพร้อมเพย์"
+                />
+              </div>
 
-          <div className="w-full rounded-lg bg-surface-low px-4 py-3 flex items-center justify-between">
-            <span className="text-sm text-on-surface-variant">ยอดที่ต้องชำระ</span>
-            <span className="font-mono text-2xl font-bold text-secondary tabular-nums">
-              ฿{payableAmount.toLocaleString('en-US')}
-            </span>
-          </div>
+              <div className="w-full rounded-lg bg-surface-low px-4 py-3 flex items-center justify-between">
+                <span className="text-sm text-on-surface-variant">ยอดที่ต้องชำระ</span>
+                <span className="font-mono text-2xl font-bold text-secondary tabular-nums">
+                  ฿{payableAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
 
-          {cartSummary.total === 0 && tableExistingTotal > 0 && (
-            <p className="text-xs text-on-surface-variant text-center">
-              คำนวณจากยอดอาหารปัจจุบันของ{activeTable?.name}
-            </p>
+              <button
+                type="button"
+                onClick={handleDownloadPaymentQr}
+                className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>บันทึกรูป QR เพื่อเปิดในแอปธนาคาร</span>
+              </button>
+
+              {cartSummary.total === 0 && tableExistingTotal > 0 && (
+                <p className="text-xs text-on-surface-variant text-center">
+                  คำนวณจากยอดอาหารปัจจุบันของ{activeTable?.name}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-4 flex items-start gap-2.5 text-sm">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">QR ชำระเงินยังไม่พร้อมใช้งาน</p>
+                <p className="text-xs mt-1 opacity-90 leading-relaxed">
+                  กรุณาติดต่อพนักงานเพื่อชำระเงิน หรือแจ้งทางร้านเปิดตั้งค่าพร้อมเพย์ในหน้าแอดมิน
+                </p>
+              </div>
+            </div>
           )}
 
+          {/* Slip Photo Capture Section */}
+          <div className="w-full pt-3 border-t border-outline-variant/60 flex flex-col gap-2.5">
+            <p className="text-xs font-semibold text-on-surface">
+              ถ่ายรูปหรือแนบหลักฐานการชำระเงิน (เก็บเป็นลิงก์ในโฟลเดอร์)
+            </p>
+
+            {/* Hidden camera & gallery inputs */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleSelectSlipPhoto}
+              className="sr-only"
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleSelectSlipPhoto}
+              className="sr-only"
+            />
+
+            {!paidSuccess && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>ถ่ายรูปสลิป</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>เลือกรูป</span>
+                </button>
+              </div>
+            )}
+
+            {slipDataUrl && (
+              <div className="rounded-lg border border-outline-variant/80 bg-surface-low p-2.5 flex items-center gap-3">
+                <img
+                  src={slipDataUrl}
+                  alt="ตัวอย่างรูปหลักฐานการชำระเงิน"
+                  className="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-on-surface">
+                    {paidSuccess ? 'บันทึกหลักฐานเรียบร้อยแล้ว' : 'พร้อมบันทึกลงโฟลเดอร์'}
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
+                    {paidSuccess ? 'uploads/slips/' : 'กด "แจ้งโอนเงินแล้ว" เพื่อบันทึกเป็นลิงก์'}
+                  </p>
+                </div>
+                {!paidSuccess && (
+                  <button
+                    type="button"
+                    aria-label="ลบรูปหลักฐาน"
+                    onClick={() => setSlipDataUrl(null)}
+                    className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-error hover:bg-error-container/50 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {slipError && <p className="text-xs text-error font-medium">{slipError}</p>}
+          </div>
+
           {paidSuccess && (
-            <div className="w-full rounded-lg bg-success-container text-on-success-container p-3 flex items-center justify-center gap-2 text-sm font-semibold">
-              <BadgeCheck className="w-5 h-5 shrink-0 text-success" aria-hidden="true" />
-              <span>ชำระเงินสำเร็จ ขอบคุณที่ใช้บริการครับ</span>
+            <div className="w-full rounded-lg bg-success-container text-on-success-container p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-center gap-2 text-sm font-semibold">
+                <BadgeCheck className="w-5 h-5 shrink-0 text-success" aria-hidden="true" />
+                <span>ชำระเงินสำเร็จ ขอบคุณที่ใช้บริการครับ</span>
+              </div>
+              {savedSlipLink && (
+                <div className="rounded-md bg-surface-lowest/90 border border-success/20 p-2 flex flex-col gap-1.5">
+                  <p className="text-[11px] font-semibold text-on-surface-variant">
+                    ลิงก์รูปสลิป (โฟลเดอร์ uploads/slips):
+                  </p>
+                  <p className="font-mono text-[11px] text-primary break-all">{savedSlipLink}</p>
+                  <button
+                    type="button"
+                    onClick={handleCopySlipLink}
+                    className="self-start inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{copiedSlipLink ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์รูปภาพ'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

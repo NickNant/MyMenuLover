@@ -1,0 +1,427 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator account granted full access to Porjai Cafe management collections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A food or beverage item displayed on the customer QR ordering menu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number",
+          "description": "Numeric menu identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ผัด", "ทอด", "ต้ม", "ยำ", "เครื่องดื่ม"]
+        },
+        "desc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "price": {
+          "type": "number",
+          "description": "Price in Thai Baht (1 to 100000)."
+        },
+        "img": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(/src/assets/images/|/uploads/|https://).+"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "category", "desc", "price", "img", "available", "isPublic", "createdAt", "updatedAt"]
+    },
+    "DiningTable": {
+      "title": "DiningTable",
+      "description": "A cafe table with zone, seating capacity, QR code, and current bounded order summary.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["โซนในร้าน", "โซนสวน", "บาร์"]
+        },
+        "seats": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "free"]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "orders": {
+          "type": "array",
+          "description": "Bounded list of current active order items at this table (max 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "zone", "seats", "status", "code", "isPublic", "orders", "createdAt", "updatedAt"]
+    },
+    "KitchenOrder": {
+      "title": "KitchenOrder",
+      "description": "An order ticket sent to the kitchen display system for a specific table.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tableId": {
+          "type": "number"
+        },
+        "tableDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["cooking", "served"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of kitchen ticket items (max 30)."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "table", "tableId", "tableDocId", "timeLabel", "status", "items", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "A recorded payment transaction referencing an order and optional uploaded slip path.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ชำระแล้ว"]
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "slipUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^/uploads/slips/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "slipFileName": {
+          "type": "string",
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orderId", "table", "method", "amount", "status", "timestamp", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SlipMetadata": {
+      "title": "SlipMetadata",
+      "description": "Metadata pointing to a payment slip image stored on the server filesystem under uploads/slips/.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 300,
+          "pattern": "^/uploads/slips/[a-zA-Z0-9._-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "uploadedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fileName", "orderId", "table", "amount", "url", "uploadedAt", "sizeBytes", "uploadedByUid", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Private admin-only store settings containing the PromptPay ID and QR base URL.",
+      "type": "object",
+      "properties": {
+        "promptPayId": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(|[0-9]{10}|[0-9]{13}|[0-9]{15})$"
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "baseUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["promptPayId", "accountName", "baseUrl", "updatedByUid", "updatedAt"]
+    },
+    "PublicStoreSettings": {
+      "title": "PublicStoreSettings",
+      "description": "Non-sensitive public store configuration with no PromptPay ID exposed.",
+      "type": "object",
+      "properties": {
+        "accountName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "baseUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "promptPayConfigured": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["accountName", "baseUrl", "promptPayConfigured", "updatedAt"]
+    },
+    "StoreStats": {
+      "title": "StoreStats",
+      "description": "Admin-only KPI counters, sequence numbers, and category sales totals.",
+      "type": "object",
+      "properties": {
+        "dailyRevenue": {
+          "type": "number"
+        },
+        "orderCount": {
+          "type": "number"
+        },
+        "topDishCount": {
+          "type": "number"
+        },
+        "nextOrderNum": {
+          "type": "number"
+        },
+        "categorySales": {
+          "type": "array",
+          "description": "Bounded list of category sale aggregates (max 10)."
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dailyRevenue", "orderCount", "topDishCount", "nextOrderNum", "categorySales", "seeded", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Stores verified admin UID records for role checks."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Stores cafe food and drink menu items."
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/DiningTable" },
+      "description": "Stores dining tables, zones, QR codes, and active order summaries."
+    },
+    "/kitchenOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/KitchenOrder" },
+      "description": "Stores kitchen order tickets with status transitions from cooking to served."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Stores payment records and optional slip URL references."
+    },
+    "/slips/{slipId}": {
+      "schema": { "$ref": "#/entities/SlipMetadata" },
+      "description": "Stores metadata and file links for payment slips uploaded to uploads/slips/."
+    },
+    "/settings/store": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Admin-only private PromptPay ID and QR configuration."
+    },
+    "/settings/public": {
+      "schema": { "$ref": "#/entities/PublicStoreSettings" },
+      "description": "Non-sensitive public store info without exposing the PromptPay ID."
+    },
+    "/stats/daily": {
+      "schema": { "$ref": "#/entities/StoreStats" },
+      "description": "Admin-only daily KPI aggregates, order sequence counter, and seeding sentinel."
+    }
+  }
+}

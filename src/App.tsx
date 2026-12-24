@@ -8,6 +8,8 @@ import {
   KitchenOrder,
   MenuItem,
   PaymentRecord,
+  PromptPayConfig,
+  SlipRecord,
   ZoneName,
 } from './types';
 import {
@@ -21,6 +23,39 @@ import {
   INITIAL_PAYMENTS,
   INITIAL_TABLES,
 } from './data/initialData';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType, signInWithGoogle, signOutUser } from './firebase';
+import {
+  checkIsUserAdmin,
+  createKitchenOrderInDb,
+  createMenuItemInDb,
+  createPaymentInDb,
+  createTableInDb,
+  deleteSlipMetadataInDb,
+  fetchPublicCatalog,
+  normalizeDocToMenu,
+  normalizeDocToOrder,
+  normalizeDocToPayment,
+  normalizeDocToSlip,
+  normalizeDocToTable,
+  saveSlipMetadataInDb,
+  saveStoreSettingsInDb,
+  seedInitialDataToFirestore,
+  updateKitchenOrderInDb,
+  updateMenuAvailabilityInDb,
+  updateStoreStatsInDb,
+  updateTableInDb,
+} from './services/firestoreService';
+import { deleteSavedSlip, fetchSavedSlips } from './utils/slipUpload';
 import { OrderView } from './components/OrderView';
 import { KitchenView } from './components/KitchenView';
 import { TablesView } from './components/TablesView';
@@ -38,6 +73,11 @@ interface PersistedState {
   orderCount: number;
   topDishCount: number;
   nextOrderNum: number;
+  promptPayConfig: PromptPayConfig;
+}
+
+function getDefaultBaseUrl(): string {
+  return typeof window !== 'undefined' ? window.location.origin : '';
 }
 
 function loadInitialState(): PersistedState {
@@ -51,6 +91,11 @@ function loadInitialState(): PersistedState {
     orderCount: BASE_ORDER_COUNT,
     topDishCount: BASE_TOP_DISH_COUNT,
     nextOrderNum: 1046,
+    promptPayConfig: {
+      promptPayId: '',
+      accountName: 'พอใจ คาเฟ่',
+      baseUrl: getDefaultBaseUrl(),
+    },
   };
 
   try {
@@ -81,6 +126,22 @@ function loadInitialState(): PersistedState {
       orderCount: typeof parsed.orderCount === 'number' ? parsed.orderCount : defaults.orderCount,
       topDishCount: typeof parsed.topDishCount === 'number' ? parsed.topDishCount : defaults.topDishCount,
       nextOrderNum: typeof parsed.nextOrderNum === 'number' ? parsed.nextOrderNum : defaults.nextOrderNum,
+      promptPayConfig: {
+        promptPayId:
+          typeof parsed.promptPayConfig?.promptPayId === 'string'
+            ? parsed.promptPayConfig.promptPayId
+            : defaults.promptPayConfig.promptPayId,
+        accountName:
+          typeof parsed.promptPayConfig?.accountName === 'string' &&
+          parsed.promptPayConfig.accountName.trim()
+            ? parsed.promptPayConfig.accountName
+            : defaults.promptPayConfig.accountName,
+        baseUrl:
+          typeof parsed.promptPayConfig?.baseUrl === 'string' &&
+          parsed.promptPayConfig.baseUrl.trim()
+            ? parsed.promptPayConfig.baseUrl
+            : defaults.promptPayConfig.baseUrl,
+      },
     };
   } catch {
     return defaults;
@@ -107,6 +168,170 @@ export default function App() {
   const [orderCount, setOrderCount] = useState<number>(initial.orderCount);
   const [topDishCount, setTopDishCount] = useState<number>(initial.topDishCount);
   const [nextOrderNum, setNextOrderNum] = useState<number>(initial.nextOrderNum);
+  const [promptPayConfig, setPromptPayConfig] = useState<PromptPayConfig>(initial.promptPayConfig);
+  const [slips, setSlips] = useState<SlipRecord[]>([]);
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isDbSeeded, setIsDbSeeded] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    fetchSavedSlips().then(setSlips);
+  }, []);
+
+  // Track Google authentication state & admin role
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      const adminFlag = await checkIsUserAdmin(nextUser);
+      setIsAdmin(adminFlag);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Load public non-sensitive catalog once on boot (menuItems, tables, public settings)
+  useEffect(() => {
+    let active = true;
+    fetchPublicCatalog()
+      .then(({ menuItems: dbMenu, tables: dbTables, publicSettings }) => {
+        if (!active) return;
+        if (dbMenu.length > 0) setMenuItems(dbMenu);
+        if (dbTables.length > 0) setTables(dbTables);
+        if (publicSettings) {
+          setPromptPayConfig((prev) => ({
+            ...prev,
+            accountName: publicSettings.accountName || prev.accountName,
+            baseUrl: publicSettings.baseUrl || prev.baseUrl,
+          }));
+        }
+      })
+      .catch(() => {
+        // Storefront gracefully continues with initial catalog if not seeded yet
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Live Firestore sync for authenticated users (admin gets full store; verified customer gets own orders/payments)
+  const uid = user?.uid ?? null;
+  useEffect(() => {
+    if (!authReady || !uid) return;
+    const unsubs: Array<() => void> = [];
+
+    if (isAdmin) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'menuItems'), limit(60)),
+          (snap) => {
+            if (snap.empty) return;
+            setMenuItems(snap.docs.map((d) => normalizeDocToMenu(d.data())).sort((a, b) => a.id - b.id));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'menuItems')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'tables'), limit(50)),
+          (snap) => {
+            if (snap.empty) return;
+            setTables(snap.docs.map((d) => normalizeDocToTable(d.data())).sort((a, b) => a.id - b.id));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'tables')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'kitchenOrders'), orderBy('createdAt', 'desc'), limit(50)),
+          (snap) => {
+            if (snap.empty) return;
+            setKitchenOrders(snap.docs.map((d) => normalizeDocToOrder(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'kitchenOrders')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'payments'), orderBy('createdAt', 'desc'), limit(50)),
+          (snap) => {
+            if (snap.empty) return;
+            setPayments(snap.docs.map((d) => normalizeDocToPayment(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'payments')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'slips'), orderBy('createdAt', 'desc'), limit(50)),
+          (snap) => {
+            if (snap.empty) return;
+            const dbSlips = snap.docs.map((d) => normalizeDocToSlip(d.data()));
+            setSlips((prev) => {
+              const map = new Map<string, SlipRecord>();
+              for (const s of [...dbSlips, ...prev]) {
+                if (s.fileName && !map.has(s.fileName)) map.set(s.fileName, s);
+              }
+              return Array.from(map.values());
+            });
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'slips')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          doc(db, 'settings', 'store'),
+          (snap) => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            setPromptPayConfig((prev) => ({
+              promptPayId: typeof data.promptPayId === 'string' ? data.promptPayId : prev.promptPayId,
+              accountName: typeof data.accountName === 'string' && data.accountName.trim() ? data.accountName : prev.accountName,
+              baseUrl: typeof data.baseUrl === 'string' && data.baseUrl.trim() ? data.baseUrl : prev.baseUrl,
+            }));
+          },
+          (err) => handleFirestoreError(err, OperationType.GET, 'settings/store')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          doc(db, 'stats', 'daily'),
+          (snap) => {
+            if (!snap.exists()) {
+              setIsDbSeeded(false);
+              return;
+            }
+            const data = snap.data();
+            setIsDbSeeded(data.seeded === true);
+            if (typeof data.dailyRevenue === 'number') setDailyRevenue(data.dailyRevenue);
+            if (typeof data.orderCount === 'number') setOrderCount(data.orderCount);
+            if (typeof data.topDishCount === 'number') setTopDishCount(data.topDishCount);
+            if (typeof data.nextOrderNum === 'number') setNextOrderNum(data.nextOrderNum);
+            if (Array.isArray(data.categorySales) && data.categorySales.length > 0) {
+              setCategorySales(data.categorySales as CategorySale[]);
+            }
+          },
+          (err) => handleFirestoreError(err, OperationType.GET, 'stats/daily')
+        )
+      );
+    } else if (user?.emailVerified) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'kitchenOrders'), where('createdByUid', '==', uid), limit(30)),
+          (snap) => {
+            if (snap.empty) return;
+            setKitchenOrders(snap.docs.map((d) => normalizeDocToOrder(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'kitchenOrders')
+        )
+      );
+    }
+
+    return () => {
+      for (const unsub of unsubs) unsub();
+    };
+  }, [authReady, uid, isAdmin, user?.emailVerified]);
 
   const [activeTableId, setActiveTableId] = useState<number>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -140,6 +365,7 @@ export default function App() {
       orderCount,
       topDishCount,
       nextOrderNum,
+      promptPayConfig,
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -156,6 +382,7 @@ export default function App() {
     orderCount,
     topDishCount,
     nextOrderNum,
+    promptPayConfig,
   ]);
 
   useEffect(() => {
@@ -248,10 +475,40 @@ export default function App() {
 
     setCart({});
     setToast(`ส่งออเดอร์ #${orderId} เข้าครัวแล้ว`);
+
+    if (user?.emailVerified && isDbSeeded) {
+      void createKitchenOrderInDb(newTicket, user.uid);
+      if (isAdmin) {
+        const updatedTable = tables.find((t) => t.id === activeTable.id);
+        if (updatedTable) {
+          const addedOrders = orderedEntries.map(({ item, entry }) => ({
+            menuId: item.id,
+            name: item.name,
+            qty: entry.qty,
+            price: item.price,
+            status: 'กำลังปรุง' as const,
+            note: entry.note.trim() || undefined,
+          }));
+          void updateTableInDb({
+            ...updatedTable,
+            status: 'active',
+            orders: [...updatedTable.orders, ...addedOrders],
+          });
+        }
+        void updateStoreStatsInDb({
+          nextOrderNum: nextOrderNum + 1,
+          ...(padThaiOrdered ? { topDishCount: topDishCount + padThaiOrdered.entry.qty } : {}),
+        });
+      }
+    }
     return orderId;
   };
 
-  const handleConfirmPayment = (amount: number, existingOrderId?: string) => {
+  const handleConfirmPayment = (
+    amount: number,
+    existingOrderId?: string,
+    slip?: { url: string; fileName: string; record?: SlipRecord }
+  ) => {
     if (amount <= 0 || !activeTable) return;
 
     const orderId = existingOrderId || `ORD-${nextOrderNum}`;
@@ -268,11 +525,17 @@ export default function App() {
       id: `pay-${Date.now()}`,
       orderId,
       table: activeTable.name,
-      method: 'PromptPay QR',
+      method: slip?.url ? 'PromptPay QR (แนบสลิป)' : 'PromptPay QR',
       amount,
       status: 'ชำระแล้ว',
       timestamp: `เวลา ${timeNow}`,
+      slipUrl: slip?.url,
+      slipFileName: slip?.fileName,
     };
+
+    if (slip?.record) {
+      setSlips((prev) => [slip.record!, ...prev.filter((s) => s.fileName !== slip.record!.fileName)]);
+    }
 
     setPayments((prev) => [newPayment, ...prev]);
     setDailyRevenue((r) => r + amount);
@@ -303,6 +566,39 @@ export default function App() {
           return delta > 0 ? { ...cs, amount: cs.amount + delta } : cs;
         })
       );
+    }
+
+    const nextCategorySales =
+      cartEntries.length > 0
+        ? categorySales.map((cs) => {
+            const delta = cartEntries
+              .filter(({ item }) => item.category === cs.category)
+              .reduce((sum, { item, entry }) => sum + item.price * entry.qty, 0);
+            return delta > 0 ? { ...cs, amount: cs.amount + delta } : cs;
+          })
+        : activeTable.orders.length > 0
+          ? categorySales.map((cs) => {
+              const delta = activeTable.orders.reduce((sum, order) => {
+                const matched = menuItems.find((m) => m.name === order.name);
+                return matched?.category === cs.category ? sum + order.qty * order.price : sum;
+              }, 0);
+              return delta > 0 ? { ...cs, amount: cs.amount + delta } : cs;
+            })
+          : categorySales;
+
+    if (user?.emailVerified && isDbSeeded) {
+      void createPaymentInDb(newPayment, user.uid);
+      if (slip?.record) {
+        void saveSlipMetadataInDb(slip.record, user.uid);
+      }
+      if (isAdmin) {
+        void updateStoreStatsInDb({
+          dailyRevenue: dailyRevenue + amount,
+          orderCount: orderCount + 1,
+          nextOrderNum: existingOrderId ? nextOrderNum : nextOrderNum + 1,
+          categorySales: nextCategorySales,
+        });
+      }
     }
 
     setToast(`บันทึกการชำระเงิน ฿${amount.toLocaleString('en-US')} เรียบร้อยแล้ว`);
@@ -337,6 +633,13 @@ export default function App() {
         return { ...order, items: updatedItems };
       })
     );
+    const existingOrder = kitchenOrders.find((o) => o.id === orderId);
+    if (isAdmin && isDbSeeded && existingOrder && existingOrder.status !== 'served') {
+      const nextItems = existingOrder.items.map((item) =>
+        item.id === itemId ? { ...item, done: !item.done } : item
+      );
+      void updateKitchenOrderInDb({ ...existingOrder, items: nextItems });
+    }
   };
 
   const handleMarkOrderServed = (orderId: string) => {
@@ -366,6 +669,21 @@ export default function App() {
       )
     );
 
+    if (isAdmin && isDbSeeded) {
+      void updateKitchenOrderInDb({
+        ...target,
+        status: 'served',
+        items: target.items.map((i) => ({ ...i, done: true })),
+      });
+      const targetTable = tables.find((t) => t.id === target.tableId);
+      if (targetTable) {
+        void updateTableInDb({
+          ...targetTable,
+          orders: targetTable.orders.map((o) => ({ ...o, status: 'เสิร์ฟแล้ว' })),
+        });
+      }
+    }
+
     setToast(`ยืนยันส่งอาหาร ${target.table} เรียบร้อย`);
   };
 
@@ -382,6 +700,15 @@ export default function App() {
         };
       })
     );
+    const currentTable = tables.find((t) => t.id === tableId);
+    if (currentTable && isAdmin && isDbSeeded) {
+      const nextStatus = currentTable.status === 'active' ? 'free' : 'active';
+      void updateTableInDb({
+        ...currentTable,
+        status: nextStatus,
+        orders: nextStatus === 'free' ? [] : currentTable.orders,
+      });
+    }
   };
 
   const handleAddTable = (name: string, zone: ZoneName, seats: number) => {
@@ -396,6 +723,9 @@ export default function App() {
       orders: [],
     };
     setTables((prev) => [...prev, newTable]);
+    if (isAdmin && isDbSeeded) {
+      void createTableInDb(newTable);
+    }
     setToast(`สร้าง QR ${name} (${newTable.code}) เรียบร้อยแล้ว`);
   };
 
@@ -405,6 +735,7 @@ export default function App() {
   };
 
   const handleToggleMenuAvailability = (menuId: number) => {
+    const current = menuItems.find((m) => m.id === menuId);
     setMenuItems((prev) =>
       prev.map((item) => {
         if (item.id !== menuId) return item;
@@ -413,6 +744,36 @@ export default function App() {
         return { ...item, available: nextAvail };
       })
     );
+    if (current && isAdmin && isDbSeeded) {
+      void updateMenuAvailabilityInDb(menuId, !current.available);
+    }
+  };
+
+  const handleUpdatePromptPayConfig = (next: Partial<PromptPayConfig>) => {
+    const merged = { ...promptPayConfig, ...next };
+    setPromptPayConfig(merged);
+    if (isAdmin && user) {
+      void saveStoreSettingsInDb(merged, user.uid);
+      setToast('บันทึกการตั้งค่าลง Firebase แล้ว');
+    } else {
+      setToast('อัปเดตการตั้งค่าในเครื่องแล้ว (เข้าสู่ระบบแอดมินเพื่อซิงก์ Firebase)');
+    }
+  };
+
+  const handleDeleteSlip = async (fileName: string) => {
+    const ok = await deleteSavedSlip(fileName);
+    if (ok) {
+      setSlips((prev) => prev.filter((s) => s.fileName !== fileName));
+      setPayments((prev) =>
+        prev.map((p) =>
+          p.slipFileName === fileName ? { ...p, slipUrl: undefined, slipFileName: undefined } : p
+        )
+      );
+      if (isAdmin && isDbSeeded) {
+        void deleteSlipMetadataInDb(fileName);
+      }
+      setToast('ลบรูปสลิปออกจากโฟลเดอร์แล้ว');
+    }
   };
 
   const handleAddMenuItem = (newItem: Omit<MenuItem, 'id' | 'available'>) => {
@@ -422,7 +783,47 @@ export default function App() {
       available: true,
     };
     setMenuItems((prev) => [created, ...prev]);
+    if (isAdmin && isDbSeeded) {
+      void createMenuItemInDb(created);
+    }
     setToast(`เพิ่มเมนู "${created.name}" เรียบร้อยแล้ว`);
+  };
+
+  const handleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+      setToast('เข้าสู่ระบบด้วย Google เรียบร้อยแล้ว');
+    } catch {
+      setToast('ไม่สามารถเข้าสู่ระบบ Google ได้ กรุณาลองใหม่');
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+      setToast('ออกจากระบบเรียบร้อยแล้ว');
+    } catch {
+      setToast('ออกจากระบบไม่สำเร็จ');
+    }
+  };
+
+  const handleSeedDatabase = async () => {
+    if (!user || !isAdmin) return;
+    setSeeding(true);
+    try {
+      const result = await seedInitialDataToFirestore(
+        user.uid,
+        promptPayConfig.baseUrl || getDefaultBaseUrl()
+      );
+      setIsDbSeeded(true);
+      setToast(
+        result === 'seeded'
+          ? 'นำเข้าข้อมูลเริ่มต้นลง Firebase Firestore เรียบร้อยแล้ว'
+          : 'ฐานข้อมูลมีข้อมูลเริ่มต้นอยู่แล้ว'
+      );
+    } finally {
+      setSeeding(false);
+    }
   };
 
   const renderPrimaryAction = () => {
@@ -563,6 +964,7 @@ export default function App() {
             paymentModalOpen={paymentModalOpen}
             onOpenPaymentModal={() => setPaymentModalOpen(true)}
             onClosePaymentModal={() => setPaymentModalOpen(false)}
+            promptPayConfig={promptPayConfig}
           />
         )}
 
@@ -578,6 +980,7 @@ export default function App() {
         {screen === 'tables' && (
           <TablesView
             tables={tables}
+            baseUrl={promptPayConfig.baseUrl}
             onToggleTableStatus={handleToggleTableStatus}
             onAddTable={handleAddTable}
             onOpenTableForOrdering={handleOpenTableForOrdering}
@@ -599,6 +1002,17 @@ export default function App() {
             onAddMenuItem={handleAddMenuItem}
             addMenuModalOpen={addMenuModalOpen}
             onCloseAddMenuModal={() => setAddMenuModalOpen(false)}
+            promptPayConfig={promptPayConfig}
+            onUpdatePromptPayConfig={handleUpdatePromptPayConfig}
+            slips={slips}
+            onDeleteSlip={handleDeleteSlip}
+            userEmail={user?.email ?? null}
+            isAdmin={isAdmin}
+            isDbSeeded={isDbSeeded}
+            seeding={seeding}
+            onSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+            onSeedDatabase={handleSeedDatabase}
           />
         )}
       </main>

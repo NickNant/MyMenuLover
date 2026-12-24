@@ -1,13 +1,15 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { BadgeCheck, Copy, ExternalLink, QrCode } from 'lucide-react';
+import { BadgeCheck, Copy, Download, ExternalLink, QrCode } from 'lucide-react';
 import { DiningTable, ZoneName } from '../types';
 import { CAFE_IMAGES, ZONE_NAMES } from '../data/initialData';
+import { buildTableOrderUrl, downloadQrPng } from '../utils/promptpay';
 import { FoodImage } from './FoodImage';
 import { QrCodeSvg } from './QrCodeSvg';
 import { Modal } from './Modal';
 
 interface TablesViewProps {
   tables: DiningTable[];
+  baseUrl: string;
   onToggleTableStatus: (tableId: number) => void;
   onAddTable: (name: string, zone: ZoneName, seats: number) => void;
   onOpenTableForOrdering: (tableId: number) => void;
@@ -17,6 +19,7 @@ interface TablesViewProps {
 
 export function TablesView({
   tables,
+  baseUrl,
   onToggleTableStatus,
   onAddTable,
   onOpenTableForOrdering,
@@ -44,13 +47,25 @@ export function TablesView({
   );
 
   const handleCopyLink = async (table: DiningTable) => {
-    const url = `${window.location.origin}/?table=${encodeURIComponent(table.code)}`;
+    const url = buildTableOrderUrl(baseUrl, table.code);
     try {
       await navigator.clipboard.writeText(url);
     } catch {
       // Fallback confirmation for restricted clipboard sandboxes
     }
     setCopiedLink(true);
+  };
+
+  const handleDownloadStandee = async (table: DiningTable) => {
+    const url = buildTableOrderUrl(baseUrl, table.code);
+    await downloadQrPng(url, {
+      filename: `qr-${table.code.toLowerCase()}.png`,
+      title: 'พอใจ คาเฟ่',
+      subtitle: `${table.name} (${table.code})`,
+      footer: 'สแกน QR เพื่อเปิดเมนูและสั่งอาหาร',
+      headerBg: '#142450',
+      darkColor: '#000000',
+    });
   };
 
   const handleSubmitAddTable = (e: FormEvent) => {
@@ -194,8 +209,14 @@ export function TablesView({
                     </span>
                   </header>
 
-                  <div className="mt-4 flex flex-col items-center gap-2 p-3.5 rounded-lg bg-surface-low">
-                    <QrCodeSvg value={`PORJAI-${table.code}`} size={104} label={`QR ${table.name}`} />
+                  <div className="mt-4 flex flex-col items-center gap-2 p-3 rounded-lg bg-surface-low">
+                    <QrCodeSvg
+                      value={buildTableOrderUrl(baseUrl, table.code)}
+                      size={128}
+                      fgColor="#000000"
+                      margin={3}
+                      label={`QR ${table.name}`}
+                    />
                     <span className="font-mono text-xs font-semibold text-on-surface-variant tabular-nums">
                       {table.code}
                     </span>
@@ -284,10 +305,12 @@ export function TablesView({
           <div className="flex flex-col gap-3">
             <div className="rounded-xl border border-outline-variant/80 bg-surface-low p-5 flex flex-col items-center gap-3 text-center">
               <p className="font-display text-lg font-bold text-primary">พอใจ คาเฟ่</p>
-              <div className="p-3 rounded-lg bg-surface-lowest border border-outline-variant/75">
+              <div className="p-2 rounded-lg bg-surface-lowest border border-outline-variant/75">
                 <QrCodeSvg
-                  value={`PORJAI-${previewTable.code}`}
-                  size={160}
+                  value={buildTableOrderUrl(baseUrl, previewTable.code)}
+                  size={200}
+                  fgColor="#000000"
+                  margin={4}
                   label={`QR Code ${previewTable.name}`}
                 />
               </div>
@@ -297,6 +320,9 @@ export function TablesView({
               <p className="text-sm text-on-surface-variant">
                 สแกน QR เพื่อเปิดเมนูและสั่งอาหาร
               </p>
+              <p className="w-full break-all font-mono text-[11px] text-on-surface-variant/90 bg-surface-lowest border border-outline-variant/60 rounded-md px-2.5 py-1.5">
+                {buildTableOrderUrl(baseUrl, previewTable.code)}
+              </p>
               {copiedLink && (
                 <p className="text-xs font-semibold text-success">
                   คัดลอกลิงก์สั่งอาหารประจำโต๊ะแล้ว
@@ -304,18 +330,28 @@ export function TablesView({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                const id = previewTable.id;
-                setPreviewTable(null);
-                onOpenTableForOrdering(id);
-              }}
-              className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg border border-primary/25 bg-primary/5 text-primary hover:bg-primary/10 text-sm font-semibold transition-colors cursor-pointer"
-            >
-              <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>เปิดหน้าสั่งอาหารของ{previewTable.name}</span>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadStandee(previewTable)}
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ดาวน์โหลด PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = previewTable.id;
+                  setPreviewTable(null);
+                  onOpenTableForOrdering(id);
+                }}
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 text-primary hover:bg-primary/10 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>เปิดสั่งโต๊ะนี้</span>
+              </button>
+            </div>
           </div>
         )}
       </Modal>

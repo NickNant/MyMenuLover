@@ -1,6 +1,6 @@
 {
   "name": "พอใจ คาเฟ่ — สั่งอาหาร QR & จัดการร้าน",
   "description": "ระบบสั่งอาหารผ่าน QR Code ประจำโต๊ะ หน้าจอครัว (KDS) จัดการ QR โต๊ะ และแดชบอร์ดยอดขายสำหรับร้านพอใจ คาเฟ่",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
