@@ -9,6 +9,7 @@
 6. **Immutable Audit Fields & Strict Keys**: Every `create` enforces `hasAll` + `hasOnly`, and every `update` wraps logic inside `isValid[Entity](incoming())` and uses `affectedKeys().hasOnly(...)` with immutable `createdAt` / owner UID fields.
 7. **Admin Bootstrapping & Spoof Protection**: Admin access requires either `exists(/databases/$(database)/documents/admins/$(request.auth.uid))` or verified Google email `request.auth.token.email == 'sutthinant@gmail.com' && request.auth.token.email_verified == true`.
 8. **Store KPI Isolation**: `/stats/daily` is readable and writable only by verified admins.
+9. **Accounting & Reports Isolation**: `/dailyReports/{dateKey}`, `/expenses/{expenseId}`, and `/supplyOrders/{supplyId}` are strictly readable and writable only by verified admins (`isAdmin()`), with strict key/type/size/date-format/server-timestamp checks. `/settings/public` exposes only non-sensitive optional `dayResetToken` and `businessDate` flags so customer devices clear stale carts on day close.
 
 ## 2. The "Dirty Dozen" Payloads (All Must Return PERMISSION_DENIED)
 1. **Unverified Admin Email Spoof**: Write to `/settings/store` with `email: "sutthinant@gmail.com"`, `email_verified: false`.

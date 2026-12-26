@@ -8,7 +8,7 @@ import {
   ZoneName,
 } from '../types';
 
-export const MENU_CATEGORIES: MenuCategory[] = ['ผัด', 'ทอด', 'ต้ม', 'ยำ', 'เครื่องดื่ม'];
+export const MENU_CATEGORIES: MenuCategory[] = ['เครื่องดื่ม', 'เบเกอรี่', 'ผัด', 'ทอด', 'ต้ม', 'ยำ'];
 
 export const ZONE_NAMES: ZoneName[] = ['โซนในร้าน', 'โซนสวน', 'บาร์'];
 
@@ -171,14 +171,431 @@ export const INITIAL_MENU: MenuItem[] = [
     img: '/src/assets/images/drink_sprite.jpg',
     available: true,
   },
+  // Coffee drinks (5 items)
+  {
+    id: 18,
+    name: 'อเมริกาโน่เย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'เอสเปรสโซช็อตเข้มข้นจากเมล็ดกาแฟคั่วกลาง เติมน้ำเย็นสดชื่น',
+    price: 60,
+    img: '/src/assets/images/coffee_americano_1798296647401.jpg',
+    available: true,
+  },
+  {
+    id: 19,
+    name: 'ลาเต้เย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'เอสเปรสโซหอมกรุ่นผสมนมสดเนื้อเนียนนุ่ม รสกลมกล่อมดื่มง่าย',
+    price: 70,
+    img: '/src/assets/images/coffee_latte_1798296652694.jpg',
+    available: true,
+  },
+  {
+    id: 20,
+    name: 'คาปูชิโน่เย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'กาแฟเข้มข้นหอมมัน ท็อปด้วยฟองนมเนียนละเอียดโรยผงโกโก้',
+    price: 75,
+    img: '/src/assets/images/coffee_latte_1798296652694.jpg',
+    available: true,
+  },
+  {
+    id: 21,
+    name: 'มอคค่าเย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'เอสเปรสโซผสานช็อกโกแลตเข้มข้นและนมสด หอมหวานลงตัว',
+    price: 80,
+    img: '/src/assets/images/coffee_mocha_1798296652426.jpg',
+    available: true,
+  },
+  {
+    id: 22,
+    name: 'คาราเมลมัคคิอาโต้เย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'นมสดวานิลลาหอมละมุน ราดช็อตเอสเปรสโซและซอสคาราเมลโฮมเมด',
+    price: 85,
+    img: '/src/assets/images/coffee_mocha_1798296652426.jpg',
+    available: true,
+  },
+  // Bakery (10 items)
+  {
+    id: 23,
+    name: 'ครัวซองต์เนยสด',
+    category: 'เบเกอรี่',
+    desc: 'แป้งพายฝรั่งเศสอบสดใหม่ หอมเนยแท้ กรอบนอกนุ่มเป็นชั้นด้านใน',
+    price: 65,
+    img: '/src/assets/images/bakery_croissant_1798296652283.jpg',
+    available: true,
+  },
+  {
+    id: 24,
+    name: 'ชีสเค้กหน้าไหม้',
+    category: 'เบเกอรี่',
+    desc: 'ชีสเค้กอบสไตล์บาสก์ เนื้อเนียนนุ่มละมุนลิ้น หอมกลิ่นคาราเมลอ่อนๆ',
+    price: 115,
+    img: '/src/assets/images/bakery_burnt_cheesecake_1798296652221.jpg',
+    available: true,
+  },
+  {
+    id: 25,
+    name: 'เค้กช็อกโกแลตหน้านิ่ม',
+    category: 'เบเกอรี่',
+    desc: 'เนื้อเค้กช็อกโกแลตนุ่มฟู ราดซอสฟัดจ์ดาร์กช็อกโกแลตเข้มข้น',
+    price: 95,
+    img: '/src/assets/images/bakery_choco_cake_1798296653431.jpg',
+    available: true,
+  },
+  {
+    id: 26,
+    name: 'บราวนี่ดาร์กช็อกโกแลต',
+    category: 'เบเกอรี่',
+    desc: 'บราวนี่เนื้อหนึบเข้มข้นช็อกโกแลตแท้ หน้าฟิล์มกรอบกำลังดี',
+    price: 75,
+    img: '/src/assets/images/bakery_choco_cake_1798296653431.jpg',
+    available: true,
+  },
+  {
+    id: 27,
+    name: 'โทสต์น้ำผึ้งเนยสด',
+    category: 'เบเกอรี่',
+    desc: 'ขนมปังหนานุ่มปิ้งกรอบนอก ราดเนยสดและน้ำผึ้งแท้หอมหวาน',
+    price: 125,
+    img: '/src/assets/images/bakery_croissant_1798296652283.jpg',
+    available: true,
+  },
+  {
+    id: 28,
+    name: 'ชิฟฟอนเค้กมะพร้าวอ่อน',
+    category: 'เบเกอรี่',
+    desc: 'เนื้อเค้กชิฟฟอนเบาฟู สลับชั้นครีมสดและเนื้อมะพร้าวอ่อนหอมมัน',
+    price: 85,
+    img: '/src/assets/images/bakery_burnt_cheesecake_1798296652221.jpg',
+    available: true,
+  },
+  {
+    id: 29,
+    name: 'ทีรามิสุ',
+    category: 'เบเกอรี่',
+    desc: 'เลดี้ฟิงเกอร์ซึมกาแฟเอสเปรสโซ สลับมาสคาร์โปเน่ครีมนุ่มละมุน',
+    price: 120,
+    img: '/src/assets/images/bakery_choco_cake_1798296653431.jpg',
+    available: true,
+  },
+  {
+    id: 30,
+    name: 'เดนิชบลูเบอร์รี',
+    category: 'เบเกอรี่',
+    desc: 'แป้งเดนิชกรอบหอมเนย ท็อปครีมชีสและซอสบลูเบอร์รีเปรี้ยวหวาน',
+    price: 75,
+    img: '/src/assets/images/bakery_croissant_1798296652283.jpg',
+    available: true,
+  },
+  {
+    id: 31,
+    name: 'คุกกี้ช็อกโกแลตชิป',
+    category: 'เบเกอรี่',
+    desc: 'คุกกี้โฮมเมดขอบกรอบเนื้อนุ่ม ช็อกโกแลตชิปเข้มข้นเต็มคำ',
+    price: 55,
+    img: '/src/assets/images/bakery_choco_cake_1798296653431.jpg',
+    available: true,
+  },
+  {
+    id: 32,
+    name: 'พายแอปเปิลอบร้อน',
+    category: 'เบเกอรี่',
+    desc: 'แป้งพายกรอบสอดไส้แอปเปิลเชื่อมซินนามอน หอมกรุ่นละมุนลิ้น',
+    price: 85,
+    img: '/src/assets/images/bakery_croissant_1798296652283.jpg',
+    available: true,
+  },
+  // ผัด (+7 items, IDs 33-39)
+  {
+    id: 33,
+    name: 'ผัดซีอิ๊วหมู',
+    category: 'ผัด',
+    desc: 'เส้นใหญ่ผัดซีอิ๊วดำหอมกลิ่นกระทะ หมูนุ่ม คะน้ากรอบ และไข่ไก่',
+    price: 75,
+    img: '/src/assets/images/dish_pad_see_ew_1798297021298.jpg',
+    available: true,
+  },
+  {
+    id: 34,
+    name: 'คะน้าหมูกรอบ',
+    category: 'ผัด',
+    desc: 'หมูกรอบหนังฟูผัดคะน้าสด พริกกระเทียมซอสหอยนางรมรสเข้มข้น',
+    price: 95,
+    img: '/src/assets/images/dish_kale_crispy_pork_1798297020535.jpg',
+    available: true,
+  },
+  {
+    id: 35,
+    name: 'ผัดพริกแกงหมูกรอบ',
+    category: 'ผัด',
+    desc: 'พริกแกงใต้หอมเผ็ดจัดจ้าน ผัดหมูกรอบและถั่วฝักยาวใบมะกรูด',
+    price: 95,
+    img: '/src/assets/images/dish_kaprao.jpg',
+    available: true,
+  },
+  {
+    id: 36,
+    name: 'ข้าวผัดกุ้ง',
+    category: 'ผัด',
+    desc: 'ข้าวหอมมะลิผัดร่วนหอมเนย กุ้งสดตัวโต เสิร์ฟพร้อมแตงกวาและมะนาว',
+    price: 95,
+    img: '/src/assets/images/dish_khao_pad_pu.jpg',
+    available: true,
+  },
+  {
+    id: 37,
+    name: 'ราดหน้าหมูนุ่ม',
+    category: 'ผัด',
+    desc: 'เส้นใหญ่ผัดหอมราดน้ำเต้าเจี้ยวข้นกลมกล่อม หมูหมักนุ่มคะน้ากรอบ',
+    price: 80,
+    img: '/src/assets/images/dish_pad_see_ew_1798297021298.jpg',
+    available: true,
+  },
+  {
+    id: 38,
+    name: 'ผัดขี้เมาทะเล',
+    category: 'ผัด',
+    desc: 'กุ้งและปลาหมึกสดผัดพริกไทยอ่อน กระชาย ใบกะเพรารสแซ่บจัดจ้าน',
+    price: 120,
+    img: '/src/assets/images/dish_pad_thai.jpg',
+    available: true,
+  },
+  {
+    id: 39,
+    name: 'ผัดวุ้นเส้นใส่ไข่',
+    category: 'ผัด',
+    desc: 'วุ้นเส้นเหนียวนุ่มผัดไข่ไก่ กะหล่ำปลี และมะเขือเทศหอมกลมกล่อม',
+    price: 75,
+    img: '/src/assets/images/dish_pad_thai.jpg',
+    available: true,
+  },
+  // ทอด (+7 items, IDs 40-46)
+  {
+    id: 40,
+    name: 'ทอดมันกุ้ง',
+    category: 'ทอด',
+    desc: 'เนื้อกุ้งบดปรุงรสชุบเกล็ดขนมปังทอดกรอบ เสิร์ฟพร้อมน้ำจิ้มบ๊วย',
+    price: 120,
+    img: '/src/assets/images/dish_fried_shrimp_cakes_1798297023290.jpg',
+    available: true,
+  },
+  {
+    id: 41,
+    name: 'ไก่กรอบซอสเกาหลี',
+    category: 'ทอด',
+    desc: 'ไก่ทอดกรอบคลุกซอสโคชูจังรสเผ็ดหวาน โรยงาขาวคั่วหอม',
+    price: 115,
+    img: '/src/assets/images/dish_fried_chicken.jpg',
+    available: true,
+  },
+  {
+    id: 42,
+    name: 'หมูแดดเดียวทอด',
+    category: 'ทอด',
+    desc: 'สันคอหมูหมักสมุนไพรตากแดดกำลังดี ทอดหอมนุ่มไม่เหนียว',
+    price: 120,
+    img: '/src/assets/images/dish_moo_tod.jpg',
+    available: true,
+  },
+  {
+    id: 43,
+    name: 'ปลาหมึกชุบแป้งทอด',
+    category: 'ทอด',
+    desc: 'หมึกวงสดชุบแป้งบางกรอบ เสิร์ฟคู่ซอสทาร์ทาร์และมะนาวสด',
+    price: 135,
+    img: '/src/assets/images/dish_fried_shrimp_cakes_1798297023290.jpg',
+    available: true,
+  },
+  {
+    id: 44,
+    name: 'เฟรนช์ฟรายส์ชีส',
+    category: 'ทอด',
+    desc: 'มันฝรั่งแท่งทอดกรอบร้อนๆ ราดซอสชีสเข้มข้นและผงปาปริก้า',
+    price: 75,
+    img: '/src/assets/images/dish_fried_chicken.jpg',
+    available: true,
+  },
+  {
+    id: 45,
+    name: 'ข้อไก่ทอดสมุนไพร',
+    category: 'ทอด',
+    desc: 'ข้อไก่หมักทอดกรุบกรอบ โรยใบมะกรูดและกระเทียมเจียวหอมๆ',
+    price: 95,
+    img: '/src/assets/images/dish_fried_chicken.jpg',
+    available: true,
+  },
+  {
+    id: 46,
+    name: 'ปอเปี๊ยะทอดไส้ผัก',
+    category: 'ทอด',
+    desc: 'แป้งบางทอดเหลืองกรอบ สอดไส้วุ้นเส้นเห็ดหอม เสิร์ฟพร้อมน้ำจิ้มบ๊วย',
+    price: 70,
+    img: '/src/assets/images/dish_fried_shrimp_cakes_1798297023290.jpg',
+    available: true,
+  },
+  // ต้ม (+7 items, IDs 47-53)
+  {
+    id: 47,
+    name: 'ต้มแซ่บกระดูกอ่อน',
+    category: 'ต้ม',
+    desc: 'ซี่โครงกระดูกอ่อนตุ๋นเปื่อย น้ำซุปแซ่บเปรี้ยวมะนาวหอมพริกคั่ว',
+    price: 145,
+    img: '/src/assets/images/dish_tom_zaap_1798297021717.jpg',
+    available: true,
+  },
+  {
+    id: 48,
+    name: 'แกงจืดเต้าหู้หมูสับ',
+    category: 'ต้ม',
+    desc: 'น้ำซุปใสรสกลมกล่อม เต้าหู้ไข่นุ่ม หมูสับปั้นก้อน ผักกาดขาวและวุ้นเส้น',
+    price: 95,
+    img: '/src/assets/images/dish_clear_tofu_soup_1798297020989.jpg',
+    available: true,
+  },
+  {
+    id: 49,
+    name: 'ต้มยำทะเลน้ำใส',
+    category: 'ต้ม',
+    desc: 'กุ้ง ปลาหมึก ปลากะพงสด ในน้ำต้มยำสมุนไพรรสเปรี้ยวเผ็ดจัดจ้าน',
+    price: 165,
+    img: '/src/assets/images/dish_tom_yum.jpg',
+    available: true,
+  },
+  {
+    id: 50,
+    name: 'ต้มข่าทะเล',
+    category: 'ต้ม',
+    desc: 'น้ำกะทิสดหอมข่าอ่อนและใบมะกรูด อัดแน่นด้วยกุ้งและปลาหมึกสด',
+    price: 155,
+    img: '/src/assets/images/dish_tom_kha_gai.jpg',
+    available: true,
+  },
+  {
+    id: 51,
+    name: 'ซุปเปอร์ตีนไก่',
+    category: 'ต้ม',
+    desc: 'ตีนไก่ตุ๋นนุ่มเปื่อยละลายในปาก ซุปแซ่บจัดจ้านหอมผักชีฝรั่ง',
+    price: 125,
+    img: '/src/assets/images/dish_tom_zaap_1798297021717.jpg',
+    available: true,
+  },
+  {
+    id: 52,
+    name: 'แกงส้มชะอมกุ้ง',
+    category: 'ต้ม',
+    desc: 'น้ำแกงส้มเข้มข้นเปรี้ยวหวานกำลังดี ไข่ชะอมทอดและกุ้งสดตัวโต',
+    price: 145,
+    img: '/src/assets/images/dish_tom_yum.jpg',
+    available: true,
+  },
+  {
+    id: 53,
+    name: 'แกงจืดตำลึงหมูสับ',
+    category: 'ต้ม',
+    desc: 'ซุปใสซดคล่องคอ ใบตำลึงสดอ่อน หมูสับปรุงรส และกระเทียมเจียว',
+    price: 90,
+    img: '/src/assets/images/dish_clear_tofu_soup_1798297020989.jpg',
+    available: true,
+  },
+  // ยำ (+7 items, IDs 54-60)
+  {
+    id: 54,
+    name: 'ยำหมูยอไข่แดงเค็ม',
+    category: 'ยำ',
+    desc: 'หมูยอพริกไทยดำเนื้อแน่น คลุกไข่แดงเค็มมัน น้ำยำมะนาวสดแซ่บ',
+    price: 135,
+    img: '/src/assets/images/dish_yum_moo_yor_1798297022977.jpg',
+    available: true,
+  },
+  {
+    id: 55,
+    name: 'ยำแซลมอนแซ่บ',
+    category: 'ยำ',
+    desc: 'แซลมอนสดชิ้นหนา ราดน้ำยำรสจัดจ้าน หอมแดง ผักชีฝรั่ง และมะนาว',
+    price: 195,
+    img: '/src/assets/images/dish_yum_woon_sen.jpg',
+    available: true,
+  },
+  {
+    id: 56,
+    name: 'ยำมาม่าทะเลรวม',
+    category: 'ยำ',
+    desc: 'เส้นมาม่าลวกพอดี คลุกกุ้ง หมึก หมูสับ และน้ำยำรสเปรี้ยวเผ็ด',
+    price: 115,
+    img: '/src/assets/images/dish_yum_woon_sen.jpg',
+    available: true,
+  },
+  {
+    id: 57,
+    name: 'ตำข้าวโพดไข่เค็ม',
+    category: 'ยำ',
+    desc: 'ข้าวโพดหวานกรอบ ตำคลุกไข่เค็มมัน ถั่วลิสงคั่ว และมะนาวสด',
+    price: 95,
+    img: '/src/assets/images/dish_som_tum.jpg',
+    available: true,
+  },
+  {
+    id: 58,
+    name: 'น้ำตกคอหมูย่าง',
+    category: 'ยำ',
+    desc: 'คอหมูย่างติดมันหอมเตาถ่าน คลุกข้าวคั่ว พริกป่น และใบสะระแหน่',
+    price: 135,
+    img: '/src/assets/images/dish_larb_moo.jpg',
+    available: true,
+  },
+  {
+    id: 59,
+    name: 'ลาบเป็ดคั่วหอม',
+    category: 'ยำ',
+    desc: 'เนื้อเป็ดสับคั่วเครื่องสมุนไพร หนังกรอบหอมพริกแห้งทอดและข้าวคั่ว',
+    price: 145,
+    img: '/src/assets/images/dish_larb_moo.jpg',
+    available: true,
+  },
+  {
+    id: 60,
+    name: 'ยำคอหมูย่างปลาร้า',
+    category: 'ยำ',
+    desc: 'คอหมูย่างนุ่มฉ่ำ คลุกน้ำยำปลาร้าต้มสุกนัวแซ่บถึงใจ',
+    price: 135,
+    img: '/src/assets/images/dish_yum_moo_yor_1798297022977.jpg',
+    available: true,
+  },
 ];
 
+function isCoffeeDrink(item: MenuItem): boolean {
+  if (item.category !== 'เครื่องดื่ม') return false;
+  if (item.id >= 18 && item.id <= 22) return true;
+  const n = item.name;
+  if (n.includes('มัทฉะ')) return false;
+  return /อเมริกาโน่|คาปูชิโน่|มอคค่า|มัคคิอาโต้|เอสเปรสโซ|กาแฟ|ลาเต้/.test(n);
+}
+
+export function sortMenuItemsForDisplay(items: MenuItem[]): MenuItem[] {
+  const catRank = new Map<MenuCategory, number>(MENU_CATEGORIES.map((c, idx) => [c, idx]));
+  return [...items].sort((a, b) => {
+    const ra = catRank.get(a.category) ?? 99;
+    const rb = catRank.get(b.category) ?? 99;
+    if (ra !== rb) return ra - rb;
+    if (a.category === 'เครื่องดื่ม') {
+      const ca = isCoffeeDrink(a) ? 0 : 1;
+      const cb = isCoffeeDrink(b) ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+    }
+    return a.id - b.id;
+  });
+}
+
 export const DEFAULT_CATEGORY_IMAGES: Record<MenuCategory, string> = {
-  ผัด: INITIAL_MENU[2].img,
-  ทอด: INITIAL_MENU[4].img,
-  ต้ม: INITIAL_MENU[6].img,
-  ยำ: INITIAL_MENU[8].img,
-  เครื่องดื่ม: INITIAL_MENU[11].img,
+  เครื่องดื่ม: '/src/assets/images/coffee_latte_1798296652694.jpg',
+  เบเกอรี่: '/src/assets/images/bakery_croissant_1798296652283.jpg',
+  ผัด: '/src/assets/images/dish_khao_pad_pu.jpg',
+  ทอด: '/src/assets/images/dish_moo_tod.jpg',
+  ต้ม: '/src/assets/images/dish_tom_kha_gai.jpg',
+  ยำ: '/src/assets/images/dish_larb_moo.jpg',
 };
 
 export const INITIAL_TABLES: DiningTable[] = [
@@ -336,11 +753,12 @@ export const INITIAL_PAYMENTS: PaymentRecord[] = [
 ];
 
 export const INITIAL_CATEGORY_SALES: CategorySale[] = [
-  { category: 'ผัด', amount: 6420 },
-  { category: 'ต้ม', amount: 4290 },
-  { category: 'ทอด', amount: 3300 },
-  { category: 'ยำ', amount: 2700 },
   { category: 'เครื่องดื่ม', amount: 1740 },
+  { category: 'เบเกอรี่', amount: 0 },
+  { category: 'ผัด', amount: 6420 },
+  { category: 'ทอด', amount: 3300 },
+  { category: 'ต้ม', amount: 4290 },
+  { category: 'ยำ', amount: 2700 },
 ];
 
 export const BASE_SERVED_TOTAL = 13;

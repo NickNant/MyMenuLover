@@ -1,4 +1,14 @@
-import { CategorySale, DiningTable, KitchenOrder, MenuItem, PaymentRecord, SlipRecord } from '../types';
+import {
+  CategorySale,
+  DailyReport,
+  DiningTable,
+  ExpenseItem,
+  KitchenOrder,
+  MenuItem,
+  PaymentRecord,
+  SlipRecord,
+  SupplyOrder,
+} from '../types';
 
 export interface MobileAdminStatusResponse {
   configured: boolean;
@@ -22,6 +32,10 @@ export interface AdminSyncedSnapshot {
   orderCount: number;
   topDishCount: number;
   slips: SlipRecord[];
+  dailyReports: DailyReport[];
+  expenses: ExpenseItem[];
+  supplyOrders: SupplyOrder[];
+  businessDate: string | null;
   syncedAt: string | null;
 }
 

@@ -31,6 +31,10 @@ interface AdminSnapshot {
   orderCount: number;
   topDishCount: number;
   slips: SlipMetadata[];
+  dailyReports: unknown[];
+  expenses: unknown[];
+  supplyOrders: unknown[];
+  businessDate: string | null;
   syncedAt: string | null;
 }
 
@@ -255,6 +259,10 @@ function readAdminSnapshot(): AdminSnapshot {
     orderCount: 0,
     topDishCount: 0,
     slips: [],
+    dailyReports: [],
+    expenses: [],
+    supplyOrders: [],
+    businessDate: null,
     syncedAt: null,
   };
   try {
@@ -271,6 +279,10 @@ function readAdminSnapshot(): AdminSnapshot {
       orderCount: typeof parsed.orderCount === 'number' ? parsed.orderCount : 0,
       topDishCount: typeof parsed.topDishCount === 'number' ? parsed.topDishCount : 0,
       slips: Array.isArray(parsed.slips) ? parsed.slips : [],
+      dailyReports: Array.isArray(parsed.dailyReports) ? parsed.dailyReports : [],
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+      supplyOrders: Array.isArray(parsed.supplyOrders) ? parsed.supplyOrders : [],
+      businessDate: typeof parsed.businessDate === 'string' ? parsed.businessDate : null,
       syncedAt: typeof parsed.syncedAt === 'string' ? parsed.syncedAt : null,
     };
   } catch {
@@ -298,6 +310,7 @@ function sanitizeSnapshotPayload(raw: Record<string, unknown>): AdminSnapshot {
       typeof (s as SlipMetadata).fileName === 'string' &&
       typeof (s as SlipMetadata).url === 'string'
   );
+  const rawBusinessDate = typeof raw.businessDate === 'string' ? raw.businessDate.trim() : '';
   return {
     menuItems: boundArr(raw.menuItems, 100),
     tables: boundArr(raw.tables, 60),
@@ -308,6 +321,10 @@ function sanitizeSnapshotPayload(raw: Record<string, unknown>): AdminSnapshot {
     orderCount: sanitizeNumber(raw.orderCount, 10000000),
     topDishCount: sanitizeNumber(raw.topDishCount, 10000000),
     slips: rawSlips,
+    dailyReports: boundArr(raw.dailyReports, 120),
+    expenses: boundArr(raw.expenses, 300),
+    supplyOrders: boundArr(raw.supplyOrders, 300),
+    businessDate: /^\d{4}-\d{2}-\d{2}$/.test(rawBusinessDate) ? rawBusinessDate : null,
     syncedAt: new Date().toISOString(),
   };
 }

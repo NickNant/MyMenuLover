@@ -4,12 +4,16 @@ import {
   AppScreen,
   CartEntry,
   CategorySale,
+  DailyReport,
   DiningTable,
+  ExpenseItem,
   KitchenOrder,
   MenuItem,
   PaymentRecord,
   PromptPayConfig,
   SlipRecord,
+  SupplyOrder,
+  SupplyOrderStatus,
   ZoneName,
 } from './types';
 import {
@@ -22,6 +26,7 @@ import {
   INITIAL_MENU,
   INITIAL_PAYMENTS,
   INITIAL_TABLES,
+  MENU_CATEGORIES,
 } from './data/initialData';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
@@ -36,27 +41,39 @@ import {
 import { auth, db, handleFirestoreError, OperationType, signInWithGoogle, signOutUser } from './firebase';
 import {
   checkIsUserAdmin,
+  closeDayInDb,
+  createExpenseInDb,
   createKitchenOrderInDb,
   createMenuItemInDb,
   createPaymentInDb,
+  createSupplyOrderInDb,
   createTableInDb,
+  deleteExpenseInDb,
   deleteSlipMetadataInDb,
+  deleteSupplyOrderInDb,
   generateUniqueOrderId,
   generateUniquePaymentId,
   GUEST_UID,
+  normalizeDocToDailyReport,
+  normalizeDocToExpense,
   normalizeDocToMenu,
   normalizeDocToOrder,
   normalizeDocToPayment,
   normalizeDocToSlip,
+  normalizeDocToSupplyOrder,
   normalizeDocToTable,
   saveSlipMetadataInDb,
   saveStoreSettingsInDb,
   seedInitialDataToFirestore,
+  syncMissingMenuItemsInDb,
   updateKitchenOrderInDb,
   updateMenuAvailabilityInDb,
+  updateMenuItemInDb,
   updateStoreStatsInDb,
+  updateSupplyOrderStatusInDb,
   updateTableInDb,
 } from './services/firestoreService';
+import { getMonthKeyFromDate, getTodayDateKey } from './utils/dateUtils';
 import { deleteSavedSlip, fetchSavedSlips } from './utils/slipUpload';
 import {
   fetchMobileAdminSnapshot,
@@ -146,6 +163,8 @@ function updateUrlParams(updates: Record<string, string | null>) {
   }
 }
 
+const DAY_RESET_TOKEN_KEY = 'porjai_day_reset_token';
+
 interface PersistedState {
   menuItems: MenuItem[];
   tables: DiningTable[];
@@ -157,6 +176,10 @@ interface PersistedState {
   topDishCount: number;
   nextOrderNum: number;
   promptPayConfig: PromptPayConfig;
+  dailyReports: DailyReport[];
+  expenses: ExpenseItem[];
+  supplyOrders: SupplyOrder[];
+  businessDate: string;
 }
 
 function getDefaultBaseUrl(): string {
@@ -179,6 +202,10 @@ function loadInitialState(): PersistedState {
       accountName: 'พอใจ คาเฟ่',
       baseUrl: getDefaultBaseUrl(),
     },
+    dailyReports: [],
+    expenses: [],
+    supplyOrders: [],
+    businessDate: getTodayDateKey(),
   };
 
   try {
@@ -189,22 +216,42 @@ function loadInitialState(): PersistedState {
       Array.isArray(parsed.menuItems) && parsed.menuItems.length > 0
         ? parsed.menuItems
         : defaults.menuItems;
-    const migratedMenu = rawMenu.map((item) => {
+    const migratedMenuBase = rawMenu.map((item) => {
       if (item.img && item.img.includes('lh3.googleusercontent.com/aida/')) {
         const match = defaults.menuItems.find((d) => d.id === item.id || d.name === item.name);
         if (match) return { ...item, img: match.img };
       }
       return item;
     });
+    let migratedMenu = migratedMenuBase;
+    try {
+      const hasAddedV3 = window.localStorage.getItem('porjai_menu_v3_added') === '1';
+      if (!hasAddedV3) {
+        const existingIds = new Set(migratedMenuBase.map((m) => m.id));
+        const newDefaults = defaults.menuItems.filter((d) => d.id >= 18 && !existingIds.has(d.id));
+        if (newDefaults.length > 0) {
+          migratedMenu = [...migratedMenuBase, ...newDefaults].sort((a, b) => a.id - b.id);
+        }
+        window.localStorage.setItem('porjai_menu_v3_added', '1');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    const rawCatSales =
+      Array.isArray(parsed.categorySales) && parsed.categorySales.length > 0
+        ? parsed.categorySales
+        : defaults.categorySales;
+    const catSalesMap = new Map(rawCatSales.map((cs) => [cs.category, cs.amount]));
+    const mergedCatSales: CategorySale[] = MENU_CATEGORIES.map((cat) => ({
+      category: cat,
+      amount: catSalesMap.get(cat) ?? 0,
+    }));
     return {
       menuItems: migratedMenu,
       tables: Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables : defaults.tables,
       kitchenOrders: Array.isArray(parsed.kitchenOrders) ? parsed.kitchenOrders : defaults.kitchenOrders,
       payments: Array.isArray(parsed.payments) ? parsed.payments : defaults.payments,
-      categorySales:
-        Array.isArray(parsed.categorySales) && parsed.categorySales.length > 0
-          ? parsed.categorySales
-          : defaults.categorySales,
+      categorySales: mergedCatSales,
       dailyRevenue: typeof parsed.dailyRevenue === 'number' ? parsed.dailyRevenue : defaults.dailyRevenue,
       orderCount: typeof parsed.orderCount === 'number' ? parsed.orderCount : defaults.orderCount,
       topDishCount: typeof parsed.topDishCount === 'number' ? parsed.topDishCount : defaults.topDishCount,
@@ -224,7 +271,22 @@ function loadInitialState(): PersistedState {
           parsed.promptPayConfig.baseUrl.trim()
             ? parsed.promptPayConfig.baseUrl
             : defaults.promptPayConfig.baseUrl,
+        dayResetToken:
+          typeof parsed.promptPayConfig?.dayResetToken === 'string'
+            ? parsed.promptPayConfig.dayResetToken
+            : undefined,
+        businessDate:
+          typeof parsed.promptPayConfig?.businessDate === 'string'
+            ? parsed.promptPayConfig.businessDate
+            : undefined,
       },
+      dailyReports: Array.isArray(parsed.dailyReports) ? parsed.dailyReports : [],
+      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+      supplyOrders: Array.isArray(parsed.supplyOrders) ? parsed.supplyOrders : [],
+      businessDate:
+        typeof parsed.businessDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.businessDate)
+          ? parsed.businessDate
+          : defaults.businessDate,
     };
   } catch {
     return defaults;
@@ -248,6 +310,12 @@ export default function App() {
   const [kitchenOrders, setKitchenOrders] = useState<KitchenOrder[]>(initial.kitchenOrders);
   const [payments, setPayments] = useState<PaymentRecord[]>(initial.payments);
   const [categorySales, setCategorySales] = useState<CategorySale[]>(initial.categorySales);
+  const [dailyReports, setDailyReports] = useState<DailyReport[]>(initial.dailyReports);
+  const [expenses, setExpenses] = useState<ExpenseItem[]>(initial.expenses);
+  const [supplyOrders, setSupplyOrders] = useState<SupplyOrder[]>(initial.supplyOrders);
+  const [businessDate, setBusinessDate] = useState<string>(initial.businessDate);
+  const [closingDay, setClosingDay] = useState(false);
+  const [cartResetKey, setCartResetKey] = useState(0);
   const [dailyRevenue, setDailyRevenue] = useState<number>(initial.dailyRevenue);
   const [orderCount, setOrderCount] = useState<number>(initial.orderCount);
   const [topDishCount, setTopDishCount] = useState<number>(initial.topDishCount);
@@ -267,6 +335,7 @@ export default function App() {
   const effectiveScreen: AppScreen = isCustomerQrView ? 'order' : screen;
   const [isDbSeeded, setIsDbSeeded] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [syncingMenu, setSyncingMenu] = useState(false);
   const [alarmActive, setAlarmActive] = useState(false);
   const [alarmOrderIds, setAlarmOrderIds] = useState<string[]>([]);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -441,7 +510,7 @@ export default function App() {
 
     unsubs.push(
       onSnapshot(
-        query(collection(db, 'menuItems'), where('isPublic', '==', true), limit(60)),
+        query(collection(db, 'menuItems'), where('isPublic', '==', true), limit(120)),
         (snap) => {
           if (snap.empty) return;
           setMenuItems(
@@ -476,6 +545,32 @@ export default function App() {
         (snap) => {
           if (!snap.exists()) return;
           const data = snap.data();
+          const nextResetToken =
+            typeof data.dayResetToken === 'string' ? data.dayResetToken.trim() : '';
+          const nextBizDate =
+            typeof data.businessDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.businessDate)
+              ? data.businessDate
+              : '';
+          if (nextBizDate) {
+            setBusinessDate(nextBizDate);
+          }
+          if (nextResetToken) {
+            let prevToken = '';
+            try {
+              prevToken = window.localStorage.getItem(DAY_RESET_TOKEN_KEY) || '';
+            } catch {
+              // Ignore storage errors
+            }
+            if (prevToken !== nextResetToken) {
+              try {
+                window.localStorage.setItem(DAY_RESET_TOKEN_KEY, nextResetToken);
+              } catch {
+                // Ignore storage errors
+              }
+              setCart({});
+              setCartResetKey((k) => k + 1);
+            }
+          }
           setPromptPayConfig((prev) => ({
             ...prev,
             accountName:
@@ -486,6 +581,8 @@ export default function App() {
               typeof data.baseUrl === 'string' && data.baseUrl.trim()
                 ? data.baseUrl
                 : prev.baseUrl,
+            ...(nextResetToken ? { dayResetToken: nextResetToken } : {}),
+            ...(nextBizDate ? { businessDate: nextBizDate } : {}),
           }));
         },
         () => {
@@ -508,7 +605,7 @@ export default function App() {
     if (isAdmin) {
       unsubs.push(
         onSnapshot(
-          query(collection(db, 'menuItems'), limit(60)),
+          query(collection(db, 'menuItems'), limit(120)),
           (snap) => {
             if (snap.empty) return;
             setMenuItems(snap.docs.map((d) => normalizeDocToMenu(d.data())).sort((a, b) => a.id - b.id));
@@ -532,6 +629,7 @@ export default function App() {
           (snap) => {
             if (snap.empty) {
               seenOrderIdsRef.current = new Set();
+              setKitchenOrders([]);
               return;
             }
             const incomingOrders = snap.docs.map((d) => normalizeDocToOrder(d.data()));
@@ -621,10 +719,44 @@ export default function App() {
             if (typeof data.topDishCount === 'number') setTopDishCount(data.topDishCount);
             if (typeof data.nextOrderNum === 'number') setNextOrderNum(data.nextOrderNum);
             if (Array.isArray(data.categorySales) && data.categorySales.length > 0) {
-              setCategorySales(data.categorySales as CategorySale[]);
+              const incoming = data.categorySales as CategorySale[];
+              const catMap = new Map(incoming.map((cs) => [cs.category, cs.amount]));
+              setCategorySales(
+                MENU_CATEGORIES.map((cat) => ({
+                  category: cat,
+                  amount: catMap.get(cat) ?? 0,
+                }))
+              );
             }
           },
           (err) => handleFirestoreError(err, OperationType.GET, 'stats/daily')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'dailyReports'), orderBy('dateKey', 'desc'), limit(90)),
+          (snap) => {
+            setDailyReports(snap.docs.map((d) => normalizeDocToDailyReport(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'dailyReports')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'expenses'), orderBy('dateKey', 'desc'), limit(150)),
+          (snap) => {
+            setExpenses(snap.docs.map((d) => normalizeDocToExpense(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'expenses')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'supplyOrders'), orderBy('dateKey', 'desc'), limit(150)),
+          (snap) => {
+            setSupplyOrders(snap.docs.map((d) => normalizeDocToSupplyOrder(d.data())));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'supplyOrders')
         )
       );
     } else if (user?.emailVerified) {
@@ -662,6 +794,10 @@ export default function App() {
             orderCount,
             topDishCount,
             slips,
+            dailyReports,
+            expenses,
+            supplyOrders,
+            businessDate,
           })
         )
         .catch(() => {
@@ -682,6 +818,10 @@ export default function App() {
     orderCount,
     topDishCount,
     slips,
+    dailyReports,
+    expenses,
+    supplyOrders,
+    businessDate,
   ]);
 
   // Refresh live synced snapshot while viewing in password-unlocked mobile admin mode
@@ -700,6 +840,10 @@ export default function App() {
         setDailyRevenue(snap.dailyRevenue);
         setOrderCount(snap.orderCount);
         setTopDishCount(snap.topDishCount);
+        setDailyReports(snap.dailyReports ?? []);
+        setExpenses(snap.expenses ?? []);
+        setSupplyOrders(snap.supplyOrders ?? []);
+        if (snap.businessDate) setBusinessDate(snap.businessDate);
       }
       if (snap.slips.length > 0) {
         setSlips(snap.slips);
@@ -757,11 +901,17 @@ export default function App() {
     }
   };
 
-  // Pre-seed initial cart matching the Stitch Customer Ordering screen
-  const [cart, setCart] = useState<Record<number, CartEntry>>({
-    1: { qty: 1, note: '' },
-    6: { qty: 1, note: '' },
-  });
+  // Always start with an empty cart so mobile QR scans never carry over old items
+  const [cart, setCart] = useState<Record<number, CartEntry>>({});
+
+  // On fresh QR scan (?table=...), also clear any stale order banners/slip state
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('table')) {
+      setCart({});
+      setCartResetKey((k) => k + 1);
+    }
+  }, []);
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [addTableModalOpen, setAddTableModalOpen] = useState(false);
@@ -780,6 +930,10 @@ export default function App() {
       topDishCount,
       nextOrderNum,
       promptPayConfig,
+      dailyReports,
+      expenses,
+      supplyOrders,
+      businessDate,
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -797,6 +951,10 @@ export default function App() {
     topDishCount,
     nextOrderNum,
     promptPayConfig,
+    dailyReports,
+    expenses,
+    supplyOrders,
+    businessDate,
   ]);
 
   useEffect(() => {
@@ -1174,6 +1332,14 @@ export default function App() {
     }
   };
 
+  const handleUpdateMenuItem = (updated: MenuItem) => {
+    setMenuItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    if (isAdmin && isDbSeeded) {
+      void updateMenuItemInDb(updated);
+    }
+    setToast(`บันทึกการแก้ไข "${updated.name}" เรียบร้อยแล้ว`);
+  };
+
   const handleUpdatePromptPayConfig = (next: Partial<PromptPayConfig>) => {
     const merged = { ...promptPayConfig, ...next };
     setPromptPayConfig(merged);
@@ -1249,6 +1415,186 @@ export default function App() {
     } finally {
       setSeeding(false);
     }
+  };
+
+  const missingDefaultMenuItems = useMemo(() => {
+    const existingIds = new Set(menuItems.map((m) => m.id));
+    return INITIAL_MENU.filter((m) => m.id >= 18 && !existingIds.has(m.id));
+  }, [menuItems]);
+
+  const handleSyncMissingMenuItems = async () => {
+    if (!user || !isAdmin || !isDbSeeded || missingDefaultMenuItems.length === 0) return;
+    setSyncingMenu(true);
+    try {
+      const addedCount = await syncMissingMenuItemsInDb(missingDefaultMenuItems);
+      setToast(
+        addedCount > 0
+          ? `เพิ่มเมนูใหม่ ${addedCount} รายการลง Firebase Firestore เรียบร้อยแล้ว`
+          : 'เมนูใน Firebase ครบทุกรายการแล้ว'
+      );
+    } finally {
+      setSyncingMenu(false);
+    }
+  };
+
+  const handleCloseDay = async (dateKey: string, note: string) => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : getTodayDateKey();
+    const totalExpenses = expenses
+      .filter((e) => e.dateKey === safeDate)
+      .reduce((sum, e) => sum + e.amount, 0);
+    const totalSupplies = supplyOrders
+      .filter((s) => s.dateKey === safeDate)
+      .reduce((sum, s) => sum + s.totalCost, 0);
+
+    const existingReport = dailyReports.find((r) => r.dateKey === safeDate);
+    const mergedCategoryMap = new Map<CategorySale['category'], number>();
+    for (const cat of MENU_CATEGORIES) mergedCategoryMap.set(cat, 0);
+    if (existingReport) {
+      for (const cs of existingReport.categorySales) {
+        mergedCategoryMap.set(cs.category, (mergedCategoryMap.get(cs.category) ?? 0) + cs.amount);
+      }
+    }
+    for (const cs of categorySales) {
+      mergedCategoryMap.set(cs.category, (mergedCategoryMap.get(cs.category) ?? 0) + cs.amount);
+    }
+
+    const totalRevenue = (existingReport?.revenue ?? 0) + dailyRevenue;
+    const totalOrders = (existingReport?.orderCount ?? 0) + orderCount;
+    const totalTopDish = (existingReport?.topDishCount ?? 0) + topDishCount;
+    const timeNow = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    const report: DailyReport = {
+      dateKey: safeDate,
+      monthKey: getMonthKeyFromDate(safeDate),
+      revenue: totalRevenue,
+      orderCount: totalOrders,
+      topDishCount: totalTopDish,
+      totalExpenses,
+      totalSupplies,
+      netProfit: totalRevenue - totalExpenses - totalSupplies,
+      categorySales: MENU_CATEGORIES.map((cat) => ({
+        category: cat,
+        amount: mergedCategoryMap.get(cat) ?? 0,
+      })),
+      paymentCount: (existingReport?.paymentCount ?? 0) + payments.length,
+      note: note || existingReport?.note || '',
+      closedAtLabel: `ปิดยอดเวลา ${timeNow} น.`,
+      createdAt: new Date().toISOString(),
+    };
+
+    const zeroCategorySales: CategorySale[] = MENU_CATEGORIES.map((cat) => ({
+      category: cat,
+      amount: 0,
+    }));
+    const newResetToken = `rst-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextDate = getTodayDateKey();
+    const currentOrderIds = kitchenOrders.map((o) => o.id);
+
+    setClosingDay(true);
+    try {
+      setDailyReports((prev) => [report, ...prev.filter((r) => r.dateKey !== safeDate)]);
+      setDailyRevenue(0);
+      setOrderCount(0);
+      setTopDishCount(0);
+      setCategorySales(zeroCategorySales);
+      setKitchenOrders([]);
+      setTables((prev) => prev.map((t) => ({ ...t, status: 'free', orders: [] })));
+      setCart({});
+      setCartResetKey((k) => k + 1);
+      setBusinessDate(nextDate);
+      setPromptPayConfig((prev) => ({
+        ...prev,
+        dayResetToken: newResetToken,
+        businessDate: nextDate,
+      }));
+      try {
+        window.localStorage.setItem(DAY_RESET_TOKEN_KEY, newResetToken);
+      } catch {
+        // Ignore storage errors
+      }
+      stopKitchenAlarmLoop();
+      setAlarmActive(false);
+      setAlarmOrderIds([]);
+      seenOrderIdsRef.current = new Set();
+
+      if (isAdmin && user && isDbSeeded) {
+        await closeDayInDb({
+          report,
+          adminUid: user.uid,
+          tables,
+          kitchenOrderIds: currentOrderIds,
+          zeroCategorySales,
+          nextOrderNum,
+          publicConfig: {
+            accountName: promptPayConfig.accountName,
+            baseUrl: promptPayConfig.baseUrl,
+            promptPayConfigured: promptPayConfig.promptPayId.trim().length > 0,
+          },
+          dayResetToken: newResetToken,
+          nextBusinessDate: nextDate,
+        });
+        setToast(`ปิดยอดวันที่ ${safeDate} และเคลียร์ออเดอร์ทุกเครื่องเรียบร้อยแล้ว`);
+      } else {
+        setToast(`ปิดยอดวันที่ ${safeDate} ในเครื่องแล้ว (เข้าสู่ระบบ Google แอดมินเพื่อซิงก์ทุกเครื่อง)`);
+      }
+    } finally {
+      setClosingDay(false);
+    }
+  };
+
+  const handleAddExpense = (item: Omit<ExpenseItem, 'id' | 'createdAt' | 'monthKey'>) => {
+    const id = `exp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const created: ExpenseItem = {
+      ...item,
+      id,
+      monthKey: getMonthKeyFromDate(item.dateKey),
+      createdAt: new Date().toISOString(),
+    };
+    setExpenses((prev) => [created, ...prev]);
+    if (isAdmin && user) {
+      void createExpenseInDb(created, user.uid);
+    }
+    setToast(`บันทึกค่าใช้จ่าย "${created.title}" เรียบร้อยแล้ว`);
+  };
+
+  const handleDeleteExpense = (expenseId: string) => {
+    setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
+    if (isAdmin && user) {
+      void deleteExpenseInDb(expenseId);
+    }
+    setToast('ลบรายการค่าใช้จ่ายแล้ว');
+  };
+
+  const handleAddSupplyOrder = (item: Omit<SupplyOrder, 'id' | 'createdAt' | 'monthKey'>) => {
+    const id = `sup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const created: SupplyOrder = {
+      ...item,
+      id,
+      monthKey: getMonthKeyFromDate(item.dateKey),
+      createdAt: new Date().toISOString(),
+    };
+    setSupplyOrders((prev) => [created, ...prev]);
+    if (isAdmin && user) {
+      void createSupplyOrderInDb(created, user.uid);
+    }
+    setToast(`บันทึกรายการสั่งของ "${created.itemName}" เรียบร้อยแล้ว`);
+  };
+
+  const handleToggleSupplyStatus = (supplyId: string, nextStatus: SupplyOrderStatus) => {
+    setSupplyOrders((prev) =>
+      prev.map((s) => (s.id === supplyId ? { ...s, status: nextStatus } : s))
+    );
+    if (isAdmin && user) {
+      void updateSupplyOrderStatusInDb(supplyId, nextStatus);
+    }
+    setToast(nextStatus === 'received' ? 'อัปเดตสถานะเป็น "รับของแล้ว"' : 'อัปเดตสถานะเป็น "รอรับของ"');
+  };
+
+  const handleDeleteSupplyOrder = (supplyId: string) => {
+    setSupplyOrders((prev) => prev.filter((s) => s.id !== supplyId));
+    if (isAdmin && user) {
+      void deleteSupplyOrderInDb(supplyId);
+    }
+    setToast('ลบรายการสั่งของเข้าร้านแล้ว');
   };
 
   const renderPrimaryAction = () => {
@@ -1424,6 +1770,7 @@ export default function App() {
             onClosePaymentModal={() => setPaymentModalOpen(false)}
             promptPayConfig={promptPayConfig}
             isCustomerMode={isCustomerQrView}
+            cartResetKey={cartResetKey}
           />
         )}
 
@@ -1470,6 +1817,7 @@ export default function App() {
             topDishCount={topDishCount}
             onToggleAvailability={handleToggleMenuAvailability}
             onAddMenuItem={handleAddMenuItem}
+            onUpdateMenuItem={handleUpdateMenuItem}
             addMenuModalOpen={addMenuModalOpen}
             onCloseAddMenuModal={() => setAddMenuModalOpen(false)}
             promptPayConfig={promptPayConfig}
@@ -1483,11 +1831,25 @@ export default function App() {
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
             onSeedDatabase={handleSeedDatabase}
+            missingMenuCount={isAdmin && isDbSeeded ? missingDefaultMenuItems.length : 0}
+            syncingMenu={syncingMenu}
+            onSyncMissingMenu={() => void handleSyncMissingMenuItems()}
             mobileAdminMode={isMobilePasswordAdmin}
             mobileAdminSyncedAt={mobileAdminSyncedAt}
             mobileAdminSyncing={mobileAdminSyncing}
             onRefreshMobileAdmin={() => void refreshMobileAdminSnapshot()}
             onExitMobileAdmin={handleExitMobileAdmin}
+            activeBusinessDate={businessDate}
+            dailyReports={dailyReports}
+            expenses={expenses}
+            supplyOrders={supplyOrders}
+            closingDay={closingDay}
+            onCloseDay={handleCloseDay}
+            onAddExpense={handleAddExpense}
+            onDeleteExpense={handleDeleteExpense}
+            onAddSupplyOrder={handleAddSupplyOrder}
+            onToggleSupplyStatus={handleToggleSupplyStatus}
+            onDeleteSupplyOrder={handleDeleteSupplyOrder}
           />
         )}
       </main>

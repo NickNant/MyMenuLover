@@ -31,13 +31,19 @@ import {
 } from '../data/initialData';
 import {
   CategorySale,
+  DailyReport,
   DiningTable,
+  ExpenseCategory,
+  ExpenseItem,
   KitchenOrder,
   MenuItem,
   PaymentRecord,
   PromptPayConfig,
   SlipRecord,
+  SupplyOrder,
+  SupplyOrderStatus,
 } from '../types';
+import { getTodayDateKey, getMonthKeyFromDate } from '../utils/dateUtils';
 
 export interface StoreStatsDoc {
   dailyRevenue: number;
@@ -239,13 +245,84 @@ export function normalizeDocToSlip(raw: Record<string, unknown>): SlipRecord {
   };
 }
 
+export function normalizeDocToDailyReport(raw: Record<string, unknown>): DailyReport {
+  const createdRaw = raw.createdAt as { toDate?: () => Date } | string | undefined;
+  let createdIso = new Date().toISOString();
+  if (createdRaw && typeof createdRaw === 'object' && typeof createdRaw.toDate === 'function') {
+    createdIso = createdRaw.toDate().toISOString();
+  } else if (typeof createdRaw === 'string') {
+    createdIso = createdRaw;
+  }
+  const dateKey = String(raw.dateKey ?? getTodayDateKey());
+  return {
+    dateKey,
+    monthKey: String(raw.monthKey ?? getMonthKeyFromDate(dateKey)),
+    revenue: Number(raw.revenue) || 0,
+    orderCount: Number(raw.orderCount) || 0,
+    topDishCount: Number(raw.topDishCount) || 0,
+    totalExpenses: Number(raw.totalExpenses) || 0,
+    totalSupplies: Number(raw.totalSupplies) || 0,
+    netProfit: Number(raw.netProfit) || 0,
+    categorySales: Array.isArray(raw.categorySales) ? (raw.categorySales as CategorySale[]) : [],
+    paymentCount: Number(raw.paymentCount) || 0,
+    note: String(raw.note ?? ''),
+    closedAtLabel: String(raw.closedAtLabel ?? ''),
+    createdAt: createdIso,
+  };
+}
+
+export function normalizeDocToExpense(raw: Record<string, unknown>): ExpenseItem {
+  const createdRaw = raw.createdAt as { toDate?: () => Date } | string | undefined;
+  let createdIso = new Date().toISOString();
+  if (createdRaw && typeof createdRaw === 'object' && typeof createdRaw.toDate === 'function') {
+    createdIso = createdRaw.toDate().toISOString();
+  } else if (typeof createdRaw === 'string') {
+    createdIso = createdRaw;
+  }
+  const dateKey = String(raw.dateKey ?? getTodayDateKey());
+  return {
+    id: String(raw.id ?? ''),
+    dateKey,
+    monthKey: String(raw.monthKey ?? getMonthKeyFromDate(dateKey)),
+    category: (raw.category as ExpenseCategory) ?? 'อื่นๆ',
+    title: String(raw.title ?? ''),
+    amount: Number(raw.amount) || 0,
+    note: String(raw.note ?? ''),
+    createdAt: createdIso,
+  };
+}
+
+export function normalizeDocToSupplyOrder(raw: Record<string, unknown>): SupplyOrder {
+  const createdRaw = raw.createdAt as { toDate?: () => Date } | string | undefined;
+  let createdIso = new Date().toISOString();
+  if (createdRaw && typeof createdRaw === 'object' && typeof createdRaw.toDate === 'function') {
+    createdIso = createdRaw.toDate().toISOString();
+  } else if (typeof createdRaw === 'string') {
+    createdIso = createdRaw;
+  }
+  const dateKey = String(raw.dateKey ?? getTodayDateKey());
+  return {
+    id: String(raw.id ?? ''),
+    dateKey,
+    monthKey: String(raw.monthKey ?? getMonthKeyFromDate(dateKey)),
+    itemName: String(raw.itemName ?? ''),
+    supplier: String(raw.supplier ?? ''),
+    qty: Number(raw.qty) || 1,
+    unit: String(raw.unit ?? 'ชิ้น'),
+    totalCost: Number(raw.totalCost) || 0,
+    status: raw.status === 'received' ? 'received' : 'ordered',
+    note: String(raw.note ?? ''),
+    createdAt: createdIso,
+  };
+}
+
 export async function fetchPublicCatalog(): Promise<{
   menuItems: MenuItem[];
   tables: DiningTable[];
   publicSettings: Partial<PromptPayConfig> | null;
 }> {
   const [menuSnap, tableSnap, pubSnap] = await Promise.all([
-    getDocs(query(collection(db, 'menuItems'), where('isPublic', '==', true), limit(60))),
+    getDocs(query(collection(db, 'menuItems'), where('isPublic', '==', true), limit(120))),
     getDocs(query(collection(db, 'tables'), where('isPublic', '==', true), limit(50))),
     getDoc(doc(db, 'settings', 'public')),
   ]);
@@ -379,6 +456,45 @@ export async function updateMenuAvailabilityInDb(
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateMenuItemInDb(item: MenuItem): Promise<void> {
+  const docId = getMenuDocId(item.id);
+  const path = `menuItems/${docId}`;
+  try {
+    await updateDoc(doc(db, 'menuItems', docId), {
+      name: clampStr(item.name, 100) || 'เมนู',
+      category: item.category,
+      desc: clampStr(item.desc, 240) || 'เมนูปรุงสดใหม่',
+      price: Math.max(1, Math.min(100000, Number(item.price) || 1)),
+      img: normalizeSafeImgUrl(item.img, '/src/assets/images/dish_pad_thai.jpg'),
+      available: Boolean(item.available),
+      isPublic: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncMissingMenuItemsInDb(items: MenuItem[]): Promise<number> {
+  if (items.length === 0) return 0;
+  try {
+    const existingSnap = await getDocs(query(collection(db, 'menuItems'), limit(120)));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const missing = items.filter((item) => !existingIds.has(getMenuDocId(item.id)));
+    if (missing.length === 0) return 0;
+
+    const batch = writeBatch(db);
+    for (const item of missing) {
+      batch.set(doc(db, 'menuItems', getMenuDocId(item.id)), serializeMenuPayload(item, true));
+    }
+    await batch.commit();
+    return missing.length;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'batch_sync_menu');
+    return 0;
   }
 }
 
@@ -548,6 +664,10 @@ export async function saveStoreSettingsInDb(
         accountName: safeName,
         baseUrl: safeBaseUrl,
         promptPayConfigured: safePp.length > 0,
+        ...(config.dayResetToken ? { dayResetToken: sanitizeId(config.dayResetToken, '') } : {}),
+        ...(config.businessDate && /^\d{4}-\d{2}-\d{2}$/.test(config.businessDate)
+          ? { businessDate: config.businessDate }
+          : {}),
         updatedAt: serverTimestamp(),
       },
       { merge: false }
@@ -571,3 +691,187 @@ export async function updateStoreStatsInDb(
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
+
+export async function createExpenseInDb(
+  expense: ExpenseItem,
+  adminUid: string
+): Promise<void> {
+  const docId = sanitizeId(expense.id, `exp-${Date.now()}`);
+  const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(expense.dateKey) ? expense.dateKey : getTodayDateKey();
+  const path = `expenses/${docId}`;
+  try {
+    await setDoc(doc(db, 'expenses', docId), {
+      id: docId,
+      dateKey,
+      monthKey: getMonthKeyFromDate(dateKey),
+      category: expense.category,
+      title: clampStr(expense.title, 120) || 'ค่าใช้จ่าย',
+      amount: Math.max(0.01, Math.min(10000000, Number(expense.amount) || 0.01)),
+      note: clampStr(expense.note, 240),
+      createdByUid: sanitizeId(adminUid, 'admin'),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteExpenseInDb(expenseId: string): Promise<void> {
+  const docId = sanitizeId(expenseId, '');
+  if (!docId) return;
+  try {
+    await deleteDoc(doc(db, 'expenses', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `expenses/${docId}`);
+  }
+}
+
+export async function createSupplyOrderInDb(
+  order: SupplyOrder,
+  adminUid: string
+): Promise<void> {
+  const docId = sanitizeId(order.id, `sup-${Date.now()}`);
+  const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(order.dateKey) ? order.dateKey : getTodayDateKey();
+  const path = `supplyOrders/${docId}`;
+  try {
+    await setDoc(doc(db, 'supplyOrders', docId), {
+      id: docId,
+      dateKey,
+      monthKey: getMonthKeyFromDate(dateKey),
+      itemName: clampStr(order.itemName, 120) || 'รายการสั่งของ',
+      supplier: clampStr(order.supplier, 100),
+      qty: Math.max(0.01, Math.min(100000, Number(order.qty) || 1)),
+      unit: clampStr(order.unit, 30) || 'ชิ้น',
+      totalCost: Math.max(0, Math.min(10000000, Number(order.totalCost) || 0)),
+      status: order.status === 'received' ? 'received' : 'ordered',
+      note: clampStr(order.note, 240),
+      createdByUid: sanitizeId(adminUid, 'admin'),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateSupplyOrderStatusInDb(
+  supplyId: string,
+  status: SupplyOrderStatus
+): Promise<void> {
+  const docId = sanitizeId(supplyId, '');
+  if (!docId) return;
+  try {
+    await updateDoc(doc(db, 'supplyOrders', docId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `supplyOrders/${docId}`);
+  }
+}
+
+export async function deleteSupplyOrderInDb(supplyId: string): Promise<void> {
+  const docId = sanitizeId(supplyId, '');
+  if (!docId) return;
+  try {
+    await deleteDoc(doc(db, 'supplyOrders', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `supplyOrders/${docId}`);
+  }
+}
+
+export async function closeDayInDb(params: {
+  report: DailyReport;
+  adminUid: string;
+  tables: DiningTable[];
+  kitchenOrderIds: string[];
+  zeroCategorySales: CategorySale[];
+  nextOrderNum: number;
+  publicConfig: { accountName: string; baseUrl: string; promptPayConfigured: boolean };
+  dayResetToken: string;
+  nextBusinessDate: string;
+}): Promise<void> {
+  const { report, adminUid, tables, kitchenOrderIds, zeroCategorySales, nextOrderNum, publicConfig, dayResetToken, nextBusinessDate } = params;
+  const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(report.dateKey) ? report.dateKey : getTodayDateKey();
+  const reportRef = doc(db, 'dailyReports', dateKey);
+
+  try {
+    const existing = await getDoc(reportRef);
+    const batch = writeBatch(db);
+    const payload = {
+      dateKey,
+      monthKey: getMonthKeyFromDate(dateKey),
+      revenue: Math.max(0, Math.min(100000000, Number(report.revenue) || 0)),
+      orderCount: Math.max(0, Math.min(10000000, Math.round(Number(report.orderCount) || 0))),
+      topDishCount: Math.max(0, Math.min(10000000, Math.round(Number(report.topDishCount) || 0))),
+      totalExpenses: Math.max(0, Math.min(100000000, Number(report.totalExpenses) || 0)),
+      totalSupplies: Math.max(0, Math.min(100000000, Number(report.totalSupplies) || 0)),
+      netProfit: Math.max(-100000000, Math.min(100000000, Number(report.netProfit) || 0)),
+      categorySales: report.categorySales.slice(0, 10),
+      paymentCount: Math.max(0, Math.min(100000, Math.round(Number(report.paymentCount) || 0))),
+      note: clampStr(report.note, 240),
+      closedAtLabel: clampStr(report.closedAtLabel, 60) || 'ปิดยอดแล้ว',
+      closedByUid: sanitizeId(adminUid, 'admin'),
+      updatedAt: serverTimestamp(),
+      ...(existing.exists() ? {} : { createdAt: serverTimestamp() }),
+    };
+
+    if (existing.exists()) {
+      batch.update(reportRef, payload);
+    } else {
+      batch.set(reportRef, payload);
+    }
+
+    batch.update(doc(db, 'stats', 'daily'), {
+      dailyRevenue: 0,
+      orderCount: 0,
+      topDishCount: 0,
+      nextOrderNum: Math.max(1, nextOrderNum),
+      categorySales: zeroCategorySales.slice(0, 10),
+      seeded: true,
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const table of tables.slice(0, 50)) {
+      batch.update(doc(db, 'tables', getTableDocId(table.id)), {
+        status: 'free',
+        orders: [],
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(
+      doc(db, 'settings', 'public'),
+      {
+        accountName: clampStr(publicConfig.accountName, 80) || 'พอใจ คาเฟ่',
+        baseUrl: clampStr(publicConfig.baseUrl, 300),
+        promptPayConfigured: Boolean(publicConfig.promptPayConfigured),
+        dayResetToken: sanitizeId(dayResetToken, `rst-${Date.now()}`).slice(0, 64),
+        businessDate: /^\d{4}-\d{2}-\d{2}$/.test(nextBusinessDate) ? nextBusinessDate : getTodayDateKey(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: false }
+    );
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'close_day_batch');
+  }
+
+  // Delete cleared kitchen tickets in bounded chunks so the kitchen display starts empty for the new day
+  const uniqueIds = Array.from(new Set(kitchenOrderIds.map((id) => sanitizeId(id, '')).filter(Boolean)));
+  for (let i = 0; i < uniqueIds.length; i += 25) {
+    const chunk = uniqueIds.slice(i, i + 25);
+    const delBatch = writeBatch(db);
+    for (const orderId of chunk) {
+      delBatch.delete(doc(db, 'kitchenOrders', orderId));
+    }
+    try {
+      await delBatch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'kitchenOrders');
+    }
+  }
+}
+

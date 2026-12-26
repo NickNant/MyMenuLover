@@ -43,7 +43,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["ผัด", "ทอด", "ต้ม", "ยำ", "เครื่องดื่ม"]
+          "enum": ["ผัด", "ทอด", "ต้ม", "ยำ", "เครื่องดื่ม", "เบเกอรี่"]
         },
         "desc": {
           "type": "string",
@@ -347,6 +347,16 @@
         "promptPayConfigured": {
           "type": "boolean"
         },
+        "dayResetToken": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "businessDate": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -384,6 +394,198 @@
         }
       },
       "required": ["dailyRevenue", "orderCount", "topDishCount", "nextOrderNum", "categorySales", "seeded", "updatedAt"]
+    },
+    "DailyReport": {
+      "title": "DailyReport",
+      "description": "Closed end-of-day sales, expense, supply cost, and net profit summary for a single date.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "revenue": {
+          "type": "number"
+        },
+        "orderCount": {
+          "type": "number"
+        },
+        "topDishCount": {
+          "type": "number"
+        },
+        "totalExpenses": {
+          "type": "number"
+        },
+        "totalSupplies": {
+          "type": "number"
+        },
+        "netProfit": {
+          "type": "number"
+        },
+        "categorySales": {
+          "type": "array",
+          "description": "Bounded category sales snapshot (max 10)."
+        },
+        "paymentCount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "closedAtLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "closedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dateKey", "monthKey", "revenue", "orderCount", "topDishCount", "totalExpenses", "totalSupplies", "netProfit", "categorySales", "paymentCount", "note", "closedAtLabel", "closedByUid", "createdAt", "updatedAt"]
+    },
+    "ExpenseItem": {
+      "title": "ExpenseItem",
+      "description": "A daily operating expense recorded by the store admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["วัตถุดิบ", "ค่าแรง", "ค่าน้ำ/ค่าไฟ", "ค่าแก๊ส", "ค่าส่ง/บรรจุภัณฑ์", "อื่นๆ"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dateKey", "monthKey", "category", "title", "amount", "note", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "SupplyOrder": {
+      "title": "SupplyOrder",
+      "description": "A store restocking / supply purchase order recorded by the admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "qty": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "totalCost": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ordered", "received"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "dateKey", "monthKey", "itemName", "supplier", "qty", "unit", "totalCost", "status", "note", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -422,6 +624,18 @@
     "/stats/daily": {
       "schema": { "$ref": "#/entities/StoreStats" },
       "description": "Admin-only daily KPI aggregates, order sequence counter, and seeding sentinel."
+    },
+    "/dailyReports/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyReport" },
+      "description": "Admin-only closed end-of-day sales, expense, supply cost, and profit reports."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseItem" },
+      "description": "Admin-only daily operating expenses."
+    },
+    "/supplyOrders/{supplyId}": {
+      "schema": { "$ref": "#/entities/SupplyOrder" },
+      "description": "Admin-only store restocking and supply purchase orders."
     }
   }
 }

@@ -1,5 +1,6 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -8,10 +9,12 @@ import {
   Flame,
   FolderOpen,
   ImagePlus,
+  LayoutDashboard,
   Loader2,
   Lock,
   LogIn,
   LogOut,
+  Pencil,
   QrCode,
   ReceiptText,
   RefreshCw,
@@ -21,14 +24,18 @@ import {
 } from 'lucide-react';
 import {
   CategorySale,
+  DailyReport,
   DiningTable,
+  ExpenseItem,
   MenuCategory,
   MenuItem,
   PaymentRecord,
   PromptPayConfig,
   SlipRecord,
+  SupplyOrder,
+  SupplyOrderStatus,
 } from '../types';
-import { DEFAULT_CATEGORY_IMAGES, MENU_CATEGORIES } from '../data/initialData';
+import { DEFAULT_CATEGORY_IMAGES, MENU_CATEGORIES, sortMenuItemsForDisplay } from '../data/initialData';
 import {
   formatPromptPayId,
   generatePromptPayPayload,
@@ -40,6 +47,7 @@ import { FoodImage } from './FoodImage';
 import { Modal } from './Modal';
 import { QrCodeSvg } from './QrCodeSvg';
 import { DishPreviewView } from './DishPreviewView';
+import { ReportsSection } from './ReportsSection';
 
 interface AdminViewProps {
   menuItems: MenuItem[];
@@ -51,6 +59,7 @@ interface AdminViewProps {
   topDishCount: number;
   onToggleAvailability: (menuId: number) => void;
   onAddMenuItem: (item: Omit<MenuItem, 'id' | 'available'>) => void;
+  onUpdateMenuItem: (item: MenuItem) => void;
   addMenuModalOpen: boolean;
   onCloseAddMenuModal: () => void;
   promptPayConfig: PromptPayConfig;
@@ -64,11 +73,25 @@ interface AdminViewProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onSeedDatabase: () => void;
+  missingMenuCount?: number;
+  syncingMenu?: boolean;
+  onSyncMissingMenu?: () => void;
   mobileAdminMode?: boolean;
   mobileAdminSyncedAt?: string | null;
   mobileAdminSyncing?: boolean;
   onRefreshMobileAdmin?: () => void;
   onExitMobileAdmin?: () => void;
+  activeBusinessDate: string;
+  dailyReports: DailyReport[];
+  expenses: ExpenseItem[];
+  supplyOrders: SupplyOrder[];
+  closingDay?: boolean;
+  onCloseDay: (dateKey: string, note: string) => void;
+  onAddExpense: (item: Omit<ExpenseItem, 'id' | 'createdAt' | 'monthKey'>) => void;
+  onDeleteExpense: (expenseId: string) => void;
+  onAddSupplyOrder: (item: Omit<SupplyOrder, 'id' | 'createdAt' | 'monthKey'>) => void;
+  onToggleSupplyStatus: (supplyId: string, nextStatus: SupplyOrderStatus) => void;
+  onDeleteSupplyOrder: (supplyId: string) => void;
 }
 
 export function AdminView({
@@ -81,6 +104,7 @@ export function AdminView({
   topDishCount,
   onToggleAvailability,
   onAddMenuItem,
+  onUpdateMenuItem,
   addMenuModalOpen,
   onCloseAddMenuModal,
   promptPayConfig,
@@ -94,12 +118,43 @@ export function AdminView({
   onSignIn,
   onSignOut,
   onSeedDatabase,
+  missingMenuCount = 0,
+  syncingMenu = false,
+  onSyncMissingMenu,
   mobileAdminMode = false,
   mobileAdminSyncedAt = null,
   mobileAdminSyncing = false,
   onRefreshMobileAdmin,
   onExitMobileAdmin,
+  activeBusinessDate,
+  dailyReports,
+  expenses,
+  supplyOrders,
+  closingDay = false,
+  onCloseDay,
+  onAddExpense,
+  onDeleteExpense,
+  onAddSupplyOrder,
+  onToggleSupplyStatus,
+  onDeleteSupplyOrder,
 }: AdminViewProps) {
+  const [adminSection, setAdminSection] = useState<'overview' | 'reports'>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('porjai_admin_section');
+      if (saved === 'overview' || saved === 'reports') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'overview';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('porjai_admin_section', adminSection);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [adminSection]);
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
     try {
       const saved = window.sessionStorage.getItem('porjai_admin_cat');
@@ -109,7 +164,7 @@ export function AdminView({
     } catch {
       // Ignore storage errors
     }
-    return 'ทั้งหมด';
+    return 'เครื่องดื่ม';
   });
   useEffect(() => {
     try {
@@ -186,6 +241,17 @@ export function AdminView({
   const [uploadedFileName, setUploadedFileName] = useState('รองรับ JPG, PNG ขนาดไม่เกิน 5MB');
   const [menuImgUploading, setMenuImgUploading] = useState(false);
 
+  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editCategory, setEditCategory] = useState<MenuCategory>('ผัด');
+  const [editPrice, setEditPrice] = useState('');
+  const [editImg, setEditImg] = useState('');
+  const [editFileName, setEditFileName] = useState('กดเพื่ออัปโหลดรูปภาพใหม่ (รองรับ JPG, PNG)');
+  const [editAvailable, setEditAvailable] = useState(true);
+  const [editImgUploading, setEditImgUploading] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   const activeTablesCount = useMemo(
     () => tables.filter((t) => t.status === 'active').length,
     [tables]
@@ -196,13 +262,13 @@ export function AdminView({
     [categorySales]
   );
 
-  const filteredMenu = useMemo(
-    () =>
+  const filteredMenu = useMemo(() => {
+    const base =
       activeCategory === 'ทั้งหมด'
         ? menuItems
-        : menuItems.filter((item) => item.category === activeCategory),
-    [menuItems, activeCategory]
-  );
+        : menuItems.filter((item) => item.category === activeCategory);
+    return sortMenuItemsForDisplay(base);
+  }, [menuItems, activeCategory]);
 
   const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -261,6 +327,90 @@ export function AdminView({
     });
     resetModalForm();
     onCloseAddMenuModal();
+  };
+
+  const openEditModal = (item: MenuItem) => {
+    setEditingItem(item);
+    setEditName(item.name);
+    setEditDesc(item.desc);
+    setEditCategory(item.category);
+    setEditPrice(String(item.price));
+    setEditImg(item.img);
+    setEditFileName('ใช้รูปเดิม (กดเพื่อเปลี่ยนรูปใหม่)');
+    setEditAvailable(item.available);
+    setEditError(null);
+  };
+
+  const closeEditModal = () => {
+    setEditingItem(null);
+    setEditError(null);
+    setEditImgUploading(false);
+  };
+
+  const handleEditImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setEditError(null);
+    setEditFileName(file.name);
+    try {
+      const compressed = await compressImageFile(file, 1200);
+      setEditImg(compressed);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (typeof ev.target?.result === 'string') {
+          setEditImg(ev.target.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmitEditMenu = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+
+    const name = editName.trim();
+    const desc = editDesc.trim();
+    const parsedPrice = Number(editPrice);
+    if (!name) {
+      setEditError('กรุณากรอกชื่อเมนู');
+      return;
+    }
+    if (!desc) {
+      setEditError('กรุณากรอกรายละเอียดเมนู');
+      return;
+    }
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1 || parsedPrice > 100000) {
+      setEditError('ราคาต้องอยู่ระหว่าง 1 ถึง 100,000 บาท');
+      return;
+    }
+
+    setEditError(null);
+    let finalImgUrl = editImg.trim() || editingItem.img || DEFAULT_CATEGORY_IMAGES[editCategory];
+    if (editImg.startsWith('data:image/')) {
+      setEditImgUploading(true);
+      try {
+        finalImgUrl = await uploadMenuImage(editImg);
+      } catch {
+        setEditError('อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองเลือกรูปใหม่อีกครั้ง');
+        setEditImgUploading(false);
+        return;
+      } finally {
+        setEditImgUploading(false);
+      }
+    }
+
+    onUpdateMenuItem({
+      ...editingItem,
+      name,
+      desc,
+      category: editCategory,
+      price: Math.round(parsedPrice),
+      img: finalImgUrl,
+      available: editAvailable,
+    });
+    closeEditModal();
   };
 
   return (
@@ -345,6 +495,19 @@ export function AdminView({
               <span>{seeding ? 'กำลังนำเข้า...' : 'นำเข้าข้อมูลเริ่มต้นลง Firebase'}</span>
             </button>
           )}
+          {isAdmin && isDbSeeded && missingMenuCount > 0 && onSyncMissingMenu && !mobileAdminMode && (
+            <button
+              type="button"
+              disabled={syncingMenu}
+              onClick={onSyncMissingMenu}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-secondary text-on-secondary text-sm font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap transition-opacity cursor-pointer"
+            >
+              {syncingMenu && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>
+                {syncingMenu ? 'กำลังซิงก์เมนู...' : `เพิ่มเมนูใหม่ลงระบบ (${missingMenuCount})`}
+              </span>
+            </button>
+          )}
           {userEmail ? (
             <button
               type="button"
@@ -367,6 +530,58 @@ export function AdminView({
         </div>
       </section>
 
+      {/* Admin Section Switcher: Overview vs Reports & Close Day */}
+      <nav aria-label="หมวดหมู่หน้าแอดมิน" className="flex flex-wrap items-center gap-2 border-b border-outline-variant/70 pb-3">
+        <button
+          type="button"
+          aria-pressed={adminSection === 'overview'}
+          onClick={() => setAdminSection('overview')}
+          className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+            adminSection === 'overview'
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-lowest text-on-surface border border-outline-variant/80 hover:bg-surface-low'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>ภาพรวม &amp; จัดการร้าน</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={adminSection === 'reports'}
+          onClick={() => setAdminSection('reports')}
+          className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+            adminSection === 'reports'
+              ? 'bg-primary text-on-primary'
+              : 'bg-surface-lowest text-on-surface border border-outline-variant/80 hover:bg-surface-low'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>รายงาน &amp; ปิดยอดวัน</span>
+        </button>
+      </nav>
+
+      {adminSection === 'reports' ? (
+        <ReportsSection
+          dailyRevenue={dailyRevenue}
+          orderCount={orderCount}
+          topDishCount={topDishCount}
+          categorySales={categorySales}
+          paymentCount={payments.length}
+          activeBusinessDate={activeBusinessDate}
+          dailyReports={dailyReports}
+          expenses={expenses}
+          supplyOrders={supplyOrders}
+          onCloseDay={onCloseDay}
+          onAddExpense={onAddExpense}
+          onDeleteExpense={onDeleteExpense}
+          onAddSupplyOrder={onAddSupplyOrder}
+          onToggleSupplyStatus={onToggleSupplyStatus}
+          onDeleteSupplyOrder={onDeleteSupplyOrder}
+          readOnly={mobileAdminMode}
+          closingDay={closingDay}
+        />
+      ) : (
+      <>
       {/* KPI Summary Row */}
       <section aria-label="สรุปยอดขายร้านค้า">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 md:gap-4 items-stretch">
@@ -765,12 +980,12 @@ export function AdminView({
           <div>
             <h2 className="text-lg font-semibold text-on-surface">จัดการเมนูอาหารในร้าน</h2>
             <p className="text-sm text-on-surface-variant mt-0.5">
-              เปิด-ปิดการขาย หรือเพิ่มเมนูใหม่เข้าสู่หน้าร้าน QR ได้ทันที
+              แก้ไขรูปภาพ ราคา รายละเอียด เปิด-ปิดการขาย หรือเพิ่มเมนูใหม่เข้าสู่หน้าร้าน QR ได้ทันที
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(['ทั้งหมด', ...MENU_CATEGORIES] as const).map((cat) => {
+            {([...MENU_CATEGORIES, 'ทั้งหมด'] as const).map((cat) => {
               const selected = activeCategory === cat;
               return (
                 <button
@@ -790,6 +1005,24 @@ export function AdminView({
             })}
           </div>
         </div>
+
+        {isAdmin && isDbSeeded && missingMenuCount > 0 && onSyncMissingMenu && !mobileAdminMode && (
+          <div className="rounded-lg bg-secondary/10 border border-secondary/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-sm text-on-surface">
+              พบเมนูใหม่ที่ยังไม่ได้บันทึกลง Firebase Firestore{' '}
+              <span className="font-mono font-semibold tabular-nums">{missingMenuCount}</span> รายการ
+            </p>
+            <button
+              type="button"
+              disabled={syncingMenu}
+              onClick={onSyncMissingMenu}
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-on-secondary text-sm font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0 transition-opacity cursor-pointer"
+            >
+              {syncingMenu && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>{syncingMenu ? 'กำลังบันทึก...' : 'ซิงก์เมนูใหม่ลง Firebase'}</span>
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
           {filteredMenu.map((item) => (
@@ -829,7 +1062,7 @@ export function AdminView({
                   </p>
                 </button>
 
-                <div className="mt-2 pt-1.5 flex items-center justify-between">
+                <div className="mt-2 pt-1.5 flex items-center justify-between gap-2 flex-wrap">
                   {mobileAdminMode ? (
                     <span
                       className={`text-xs font-semibold ${
@@ -839,15 +1072,25 @@ export function AdminView({
                       {item.available ? 'พร้อมขาย' : 'ของหมดชั่วคราว'}
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => onToggleAvailability(item.id)}
-                      className={`text-xs font-semibold hover:underline underline-offset-2 cursor-pointer ${
-                        item.available ? 'text-success' : 'text-error'
-                      }`}
-                    >
-                      {item.available ? 'พร้อมขาย (กดเพื่อปิด)' : 'ของหมดชั่วคราว (กดเพื่อเปิด)'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onToggleAvailability(item.id)}
+                        className={`text-xs font-semibold hover:underline underline-offset-2 cursor-pointer ${
+                          item.available ? 'text-success' : 'text-error'
+                        }`}
+                      >
+                        {item.available ? 'พร้อมขาย' : 'ของหมดชั่วคราว'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-outline-variant/80 bg-surface-lowest text-xs font-semibold text-primary hover:bg-primary/5 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>แก้ไข</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -855,6 +1098,8 @@ export function AdminView({
           ))}
         </div>
       </section>
+      </>
+      )}
 
       {/* Add Menu Modal */}
       <Modal
@@ -979,6 +1224,145 @@ export function AdminView({
             >
               {menuImgUploading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
               <span>{menuImgUploading ? 'กำลังอัปโหลด...' : 'บันทึกเมนู'}</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Menu Modal */}
+      <Modal
+        open={editingItem !== null}
+        onClose={closeEditModal}
+        title="แก้ไขเมนูอาหาร"
+        subtitle={editingItem ? `อัปเดตรายการ "${editingItem.name}" บนหน้าร้าน QR ทันที` : undefined}
+      >
+        <form onSubmit={handleSubmitEditMenu} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="edit-dish-name" className="text-sm font-semibold text-on-surface">
+              ชื่อเมนู
+            </label>
+            <input
+              id="edit-dish-name"
+              type="text"
+              required
+              maxLength={100}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="ชื่อเมนูอาหาร"
+              className="rounded-lg border border-outline-variant bg-surface-lowest px-3.5 py-2.5 text-sm text-on-surface focus:border-primary"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="edit-dish-desc" className="text-sm font-semibold text-on-surface">
+              รายละเอียดเมนู
+            </label>
+            <textarea
+              id="edit-dish-desc"
+              rows={3}
+              required
+              maxLength={240}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              placeholder="คำอธิบายวัตถุดิบหรือจุดเด่นของเมนู"
+              className="rounded-lg border border-outline-variant bg-surface-lowest px-3.5 py-2.5 text-sm text-on-surface focus:border-primary resize-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-on-surface">รูปภาพเมนู</span>
+            <label
+              htmlFor="edit-dish-image-input"
+              className="flex items-center gap-3.5 p-3 rounded-lg border border-dashed border-outline-variant bg-surface-low cursor-pointer hover:bg-surface-container transition-colors"
+            >
+              <FoodImage
+                src={editImg || DEFAULT_CATEGORY_IMAGES[editCategory]}
+                alt={editName || 'ตัวอย่างรูปเมนู'}
+                className="w-20 h-20 rounded-lg shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-primary">เปลี่ยนรูปภาพอาหาร</p>
+                <p className="text-xs text-on-surface-variant truncate mt-0.5">{editFileName}</p>
+              </div>
+              <ImagePlus className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+              <input
+                id="edit-dish-image-input"
+                type="file"
+                accept="image/*"
+                onChange={handleEditImageChange}
+                className="sr-only"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="edit-dish-cat" className="text-sm font-semibold text-on-surface">
+                หมวดหมู่
+              </label>
+              <select
+                id="edit-dish-cat"
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value as MenuCategory)}
+                className="rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2.5 text-sm text-on-surface focus:border-primary"
+              >
+                {MENU_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="edit-dish-price" className="text-sm font-semibold text-on-surface">
+                ราคา (บาท)
+              </label>
+              <input
+                id="edit-dish-price"
+                type="number"
+                min={1}
+                max={100000}
+                required
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
+                placeholder="120"
+                className="rounded-lg border border-outline-variant bg-surface-lowest px-3.5 py-2.5 font-mono text-sm text-on-surface tabular-nums focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-on-surface cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={editAvailable}
+              onChange={(e) => setEditAvailable(e.target.checked)}
+              className="w-4 h-4 rounded accent-primary cursor-pointer"
+            />
+            <span>พร้อมขาย (แสดงให้ลูกค้าสั่งได้ทันที)</span>
+          </label>
+
+          {editError && (
+            <p className="text-xs font-semibold text-error bg-error/10 border border-error/25 rounded-lg px-3 py-2">
+              {editError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={closeEditModal}
+              className="px-4 py-2 rounded-lg border border-outline-variant text-on-surface text-sm font-semibold hover:bg-surface-container transition-colors cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={editImgUploading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              {editImgUploading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>{editImgUploading ? 'กำลังอัปโหลดรูป...' : 'บันทึกการแก้ไข'}</span>
             </button>
           </div>
         </form>

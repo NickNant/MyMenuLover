@@ -16,7 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { CartEntry, DiningTable, MenuCategory, MenuItem, PromptPayConfig, SlipRecord } from '../types';
-import { MENU_CATEGORIES } from '../data/initialData';
+import { MENU_CATEGORIES, sortMenuItemsForDisplay } from '../data/initialData';
 import {
   downloadQrPng,
   generatePromptPayPayload,
@@ -48,6 +48,7 @@ interface OrderViewProps {
   onClosePaymentModal: () => void;
   promptPayConfig: PromptPayConfig;
   isCustomerMode?: boolean;
+  cartResetKey?: number;
 }
 
 export function OrderView({
@@ -66,6 +67,7 @@ export function OrderView({
   onClosePaymentModal,
   promptPayConfig,
   isCustomerMode = false,
+  cartResetKey = 0,
 }: OrderViewProps) {
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
     try {
@@ -76,7 +78,7 @@ export function OrderView({
     } catch {
       // Ignore storage errors
     }
-    return 'ทั้งหมด';
+    return 'เครื่องดื่ม';
   });
 
   useEffect(() => {
@@ -90,6 +92,16 @@ export function OrderView({
   const [expandedNoteId, setExpandedNoteId] = useState<number | null>(null);
   const [paidSuccess, setPaidSuccess] = useState(false);
   const [selectedDishId, setSelectedDishId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (cartResetKey === 0) return;
+    setLastOrderId(null);
+    setPaidSuccess(false);
+    setExpandedNoteId(null);
+    setSlipDataUrl(null);
+    setSlipError(null);
+    setSavedSlipLink(null);
+  }, [cartResetKey]);
 
   const selectedDish = useMemo(
     () => (selectedDishId !== null ? menuItems.find((m) => m.id === selectedDishId) ?? null : null),
@@ -110,13 +122,13 @@ export function OrderView({
     [tables, activeTableId]
   );
 
-  const filteredItems = useMemo(
-    () =>
+  const filteredItems = useMemo(() => {
+    const base =
       activeCategory === 'ทั้งหมด'
         ? menuItems
-        : menuItems.filter((item) => item.category === activeCategory),
-    [menuItems, activeCategory]
-  );
+        : menuItems.filter((item) => item.category === activeCategory);
+    return sortMenuItemsForDisplay(base);
+  }, [menuItems, activeCategory]);
 
   const cartSummary = useMemo(() => {
     let qty = 0;
@@ -315,7 +327,7 @@ export function OrderView({
         className="sticky top-14 md:top-16 z-20 -mx-4 px-4 md:-mx-6 md:px-6 py-2.5 bg-surface/95 backdrop-blur-md border-b border-outline-variant/65 overflow-x-auto no-scrollbar"
       >
         <div className="flex items-center gap-2 w-max">
-          {(['ทั้งหมด', ...MENU_CATEGORIES] as const).map((cat) => {
+          {([...MENU_CATEGORIES, 'ทั้งหมด'] as const).map((cat) => {
             const isSelected = activeCategory === cat;
             return (
               <button

@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     function isValidMenuCategory(val) {
-      return val is string && val in ['ผัด', 'ทอด', 'ต้ม', 'ยำ', 'เครื่องดื่ม'];
+      return val is string && val in ['ผัด', 'ทอด', 'ต้ม', 'ยำ', 'เครื่องดื่ม', 'เบเกอรี่'];
     }
 
     function isValidZone(val) {
@@ -158,12 +158,80 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidDateKey(val) {
+      return isValidShortString(val, 10, 10) && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(val) {
+      return isValidShortString(val, 7, 7) && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isValidExpenseCategory(val) {
+      return val is string && val in ['วัตถุดิบ', 'ค่าแรง', 'ค่าน้ำ/ค่าไฟ', 'ค่าแก๊ส', 'ค่าส่ง/บรรจุภัณฑ์', 'อื่นๆ'];
+    }
+
     function isValidPublicStoreSettings(data) {
       return data.keys().hasAll(['accountName', 'baseUrl', 'promptPayConfigured', 'updatedAt']) &&
-        data.keys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'updatedAt']) &&
+        data.keys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'dayResetToken', 'businessDate', 'updatedAt']) &&
         isValidShortString(data.accountName, 1, 80) &&
         isValidShortString(data.baseUrl, 0, 300) &&
         data.promptPayConfigured is bool &&
+        (!('dayResetToken' in data) || (isValidShortString(data.dayResetToken, 0, 64) && data.dayResetToken.matches('^[a-zA-Z0-9_\\-]*$'))) &&
+        (!('businessDate' in data) || (isValidShortString(data.businessDate, 0, 16) && data.businessDate.matches('^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$'))) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyReport(data) {
+      return data.keys().hasAll(['dateKey', 'monthKey', 'revenue', 'orderCount', 'topDishCount', 'totalExpenses', 'totalSupplies', 'netProfit', 'categorySales', 'paymentCount', 'note', 'closedAtLabel', 'closedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['dateKey', 'monthKey', 'revenue', 'orderCount', 'topDishCount', 'totalExpenses', 'totalSupplies', 'netProfit', 'categorySales', 'paymentCount', 'note', 'closedAtLabel', 'closedByUid', 'createdAt', 'updatedAt']) &&
+        isValidDateKey(data.dateKey) &&
+        isValidMonthKey(data.monthKey) &&
+        data.revenue is number && data.revenue >= 0 && data.revenue <= 100000000 &&
+        data.orderCount is number && data.orderCount >= 0 && data.orderCount <= 10000000 &&
+        data.topDishCount is number && data.topDishCount >= 0 && data.topDishCount <= 10000000 &&
+        data.totalExpenses is number && data.totalExpenses >= 0 && data.totalExpenses <= 100000000 &&
+        data.totalSupplies is number && data.totalSupplies >= 0 && data.totalSupplies <= 100000000 &&
+        data.netProfit is number && data.netProfit >= -100000000 && data.netProfit <= 100000000 &&
+        data.categorySales is list && data.categorySales.size() <= 10 &&
+        (data.categorySales.size() == 0 || data.categorySales[0] is map) &&
+        data.paymentCount is number && data.paymentCount >= 0 && data.paymentCount <= 100000 &&
+        isValidShortString(data.note, 0, 240) &&
+        isValidShortString(data.closedAtLabel, 1, 60) &&
+        isValidId(data.closedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseItem(data) {
+      return data.keys().hasAll(['id', 'dateKey', 'monthKey', 'category', 'title', 'amount', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'dateKey', 'monthKey', 'category', 'title', 'amount', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && data.id.size() <= 64 &&
+        isValidDateKey(data.dateKey) &&
+        isValidMonthKey(data.monthKey) &&
+        isValidExpenseCategory(data.category) &&
+        isValidShortString(data.title, 1, 120) &&
+        data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+        isValidShortString(data.note, 0, 240) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupplyOrder(data) {
+      return data.keys().hasAll(['id', 'dateKey', 'monthKey', 'itemName', 'supplier', 'qty', 'unit', 'totalCost', 'status', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'dateKey', 'monthKey', 'itemName', 'supplier', 'qty', 'unit', 'totalCost', 'status', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && data.id.size() <= 64 &&
+        isValidDateKey(data.dateKey) &&
+        isValidMonthKey(data.monthKey) &&
+        isValidShortString(data.itemName, 1, 120) &&
+        isValidShortString(data.supplier, 0, 100) &&
+        data.qty is number && data.qty > 0 && data.qty <= 100000 &&
+        isValidShortString(data.unit, 1, 30) &&
+        data.totalCost is number && data.totalCost >= 0 && data.totalCost <= 10000000 &&
+        data.status is string && data.status in ['ordered', 'received'] &&
+        isValidShortString(data.note, 0, 240) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
 
@@ -309,7 +377,7 @@ service cloud.firestore {
         isAdmin();
       allow update: if isValidPublicStoreSettings(incoming()) && isVerifiedUser() &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'updatedAt']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'dayResetToken', 'businessDate', 'updatedAt']) &&
         isAdmin();
       allow delete: if false;
     }
@@ -326,6 +394,67 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['dailyRevenue', 'orderCount', 'topDishCount', 'nextOrderNum', 'categorySales', 'seeded', 'updatedAt']) &&
         isAdmin();
       allow delete: if false;
+    }
+
+    // ---------- Daily Closed Reports ----------
+    match /dailyReports/{dateKey} {
+      allow get: if isValidId(dateKey) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(dateKey) && isValidDailyReport(incoming()) &&
+        incoming().dateKey == dateKey &&
+        incoming().closedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidDailyReport(incoming()) && isVerifiedUser() && isValidId(dateKey) &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().closedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revenue', 'orderCount', 'topDishCount', 'totalExpenses', 'totalSupplies', 'netProfit', 'categorySales', 'paymentCount', 'note', 'closedAtLabel', 'closedByUid', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(dateKey) && isAdmin();
+    }
+
+    // ---------- Daily Operating Expenses ----------
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(expenseId) && isValidExpenseItem(incoming()) &&
+        incoming().id == expenseId &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidExpenseItem(incoming()) && isVerifiedUser() && isValidId(expenseId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'monthKey', 'category', 'title', 'amount', 'note', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    // ---------- Store Supply Purchase Orders ----------
+    match /supplyOrders/{supplyId} {
+      allow get: if isValidId(supplyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(supplyId) && isValidSupplyOrder(incoming()) &&
+        incoming().id == supplyId &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidSupplyOrder(incoming()) && isVerifiedUser() && isValidId(supplyId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'monthKey', 'itemName', 'supplier', 'qty', 'unit', 'totalCost', 'status', 'note', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(supplyId) && isAdmin();
     }
   }
 }

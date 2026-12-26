@@ -1,4 +1,4 @@
-export type MenuCategory = 'ผัด' | 'ทอด' | 'ต้ม' | 'ยำ' | 'เครื่องดื่ม';
+export type MenuCategory = 'ผัด' | 'ทอด' | 'ต้ม' | 'ยำ' | 'เครื่องดื่ม' | 'เบเกอรี่';
 
 export type ZoneName = 'โซนในร้าน' | 'โซนสวน' | 'บาร์';
 
@@ -89,5 +89,59 @@ export interface PromptPayConfig {
   promptPayId: string;
   accountName: string;
   baseUrl: string;
+  dayResetToken?: string;
+  businessDate?: string;
 }
+
+export type ExpenseCategory =
+  | 'วัตถุดิบ'
+  | 'ค่าแรง'
+  | 'ค่าน้ำ/ค่าไฟ'
+  | 'ค่าแก๊ส'
+  | 'ค่าส่ง/บรรจุภัณฑ์'
+  | 'อื่นๆ';
+
+export interface ExpenseItem {
+  id: string;
+  dateKey: string;
+  monthKey: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  note: string;
+  createdAt: string;
+}
+
+export type SupplyOrderStatus = 'ordered' | 'received';
+
+export interface SupplyOrder {
+  id: string;
+  dateKey: string;
+  monthKey: string;
+  itemName: string;
+  supplier: string;
+  qty: number;
+  unit: string;
+  totalCost: number;
+  status: SupplyOrderStatus;
+  note: string;
+  createdAt: string;
+}
+
+export interface DailyReport {
+  dateKey: string;
+  monthKey: string;
+  revenue: number;
+  orderCount: number;
+  topDishCount: number;
+  totalExpenses: number;
+  totalSupplies: number;
+  netProfit: number;
+  categorySales: CategorySale[];
+  paymentCount: number;
+  note: string;
+  closedAtLabel: string;
+  createdAt: string;
+}
+
 
