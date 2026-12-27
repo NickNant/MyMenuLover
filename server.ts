@@ -50,6 +50,7 @@ const SERVER_DATA_DIR = path.resolve(__dirname, 'server_data');
 const INDEX_FILE = path.join(SLIPS_DIR, 'index.json');
 const MOBILE_ADMIN_PASS_FILE = path.join(SERVER_DATA_DIR, 'mobile-admin-pass.json');
 const ADMIN_SNAPSHOT_FILE = path.join(SERVER_DATA_DIR, 'admin-snapshot.json');
+const PAYMENT_QR_CONFIG_FILE = path.join(SERVER_DATA_DIR, 'payment-qr.json');
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB
 const MOBILE_ADMIN_TOKEN_TTL_SEC = 8 * 60 * 60; // 8 hours
 const LOGIN_RATE_WINDOW_MS = 60 * 1000;
@@ -294,6 +295,104 @@ function writeAdminSnapshot(snapshot: AdminSnapshot): void {
   fs.writeFileSync(ADMIN_SNAPSHOT_FILE, JSON.stringify(snapshot), 'utf-8');
 }
 
+interface StoredPaymentQrConfig {
+  promptPayId: string;
+  accountName: string;
+  updatedAt: string;
+}
+
+function normalizeServerPromptPayId(raw: string): { type: 'mobile' | 'national_id' | 'ewallet'; digits: string } | null {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10 && digits.startsWith('0')) {
+    return { type: 'mobile', digits };
+  }
+  if (digits.length === 11 && digits.startsWith('66')) {
+    return { type: 'mobile', digits: `0${digits.slice(2)}` };
+  }
+  if (digits.length === 13) {
+    return { type: 'national_id', digits };
+  }
+  if (digits.length === 15) {
+    return { type: 'ewallet', digits };
+  }
+  return null;
+}
+
+function serverCrc16CcittFalse(payload: string): string {
+  let crc = 0xffff;
+  for (let i = 0; i < payload.length; i++) {
+    crc ^= payload.charCodeAt(i) << 8;
+    for (let bit = 0; bit < 8; bit++) {
+      if ((crc & 0x8000) !== 0) {
+        crc = ((crc << 1) ^ 0x1021) & 0xffff;
+      } else {
+        crc = (crc << 1) & 0xffff;
+      }
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+function serverTlv(id: string, value: string): string {
+  const len = String(value.length).padStart(2, '0');
+  return `${id}${len}${value}`;
+}
+
+function buildServerPromptPayPayload(rawId: string, amount?: number): string | null {
+  const parsed = normalizeServerPromptPayId(rawId);
+  if (!parsed) return null;
+
+  const targetSubTag =
+    parsed.type === 'mobile'
+      ? serverTlv('01', `0066${parsed.digits.slice(1)}`)
+      : parsed.type === 'national_id'
+        ? serverTlv('02', parsed.digits)
+        : serverTlv('03', parsed.digits);
+
+  const merchantInfo = serverTlv('00', 'A000000677010111') + targetSubTag;
+  const hasAmount = typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+
+  let payload =
+    serverTlv('00', '01') +
+    serverTlv('01', hasAmount ? '12' : '11') +
+    serverTlv('29', merchantInfo) +
+    serverTlv('58', 'TH') +
+    serverTlv('53', '764');
+
+  if (hasAmount) {
+    payload += serverTlv('54', amount.toFixed(2));
+  }
+  payload += '6304';
+  return payload + serverCrc16CcittFalse(payload);
+}
+
+function readPaymentQrConfig(): StoredPaymentQrConfig | null {
+  try {
+    if (!fs.existsSync(PAYMENT_QR_CONFIG_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(PAYMENT_QR_CONFIG_FILE, 'utf-8'));
+    if (
+      parsed &&
+      typeof parsed.promptPayId === 'string' &&
+      typeof parsed.accountName === 'string'
+    ) {
+      return {
+        promptPayId: parsed.promptPayId,
+        accountName: parsed.accountName.trim() || 'พอใจ คาเฟ่',
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writePaymentQrConfig(cfg: StoredPaymentQrConfig): void {
+  const tmpFile = `${PAYMENT_QR_CONFIG_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(cfg), 'utf-8');
+  fs.renameSync(tmpFile, PAYMENT_QR_CONFIG_FILE);
+}
+
 function sanitizeNumber(val: unknown, max = 100000000): number {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0) return 0;
@@ -499,6 +598,73 @@ async function startServer(): Promise<void> {
     } catch {
       res.status(500).json({ error: 'Failed to save snapshot' });
     }
+  });
+
+  // Verified Google Admin syncs PromptPay ID server-side so guest mobile QR can render dynamic payment QR safely
+  app.post('/api/admin-sync/payment-config', async (req, res) => {
+    const bearer = extractBearerToken(req.headers.authorization);
+    if (!bearer) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const ok = await verifyAdminFirebaseIdToken(bearer);
+    if (!ok) {
+      res.status(403).json({ error: 'Forbidden' });
+      return;
+    }
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : null;
+    if (!body) {
+      res.status(400).json({ error: 'Invalid payment config payload' });
+      return;
+    }
+    const rawId = typeof body.promptPayId === 'string' ? body.promptPayId.trim() : '';
+    const parsed = rawId ? normalizeServerPromptPayId(rawId) : null;
+    if (rawId && !parsed) {
+      res.status(400).json({ error: 'Invalid PromptPay ID format' });
+      return;
+    }
+    const accountName =
+      typeof body.accountName === 'string' && body.accountName.trim()
+        ? body.accountName.trim().slice(0, 80)
+        : 'พอใจ คาเฟ่';
+    try {
+      const cfg: StoredPaymentQrConfig = {
+        promptPayId: parsed ? parsed.digits : '',
+        accountName,
+        updatedAt: new Date().toISOString(),
+      };
+      writePaymentQrConfig(cfg);
+      res.json({ ok: true, configured: cfg.promptPayId.length > 0 });
+    } catch {
+      res.status(500).json({ error: 'Failed to save payment config' });
+    }
+  });
+
+  // Public endpoint returning EMVCo Thai QR Payment payload for guest mobile customers
+  app.post('/api/payment-qr', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawAmount = Number(body.amount ?? 0);
+    if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 10000000) {
+      res.status(400).json({ error: 'Invalid amount' });
+      return;
+    }
+    const cfg = readPaymentQrConfig();
+    if (!cfg || !cfg.promptPayId) {
+      res.json({
+        ok: true,
+        configured: false,
+        accountName: cfg?.accountName || 'พอใจ คาเฟ่',
+        payload: null,
+      });
+      return;
+    }
+    const payload = buildServerPromptPayPayload(cfg.promptPayId, rawAmount > 0 ? rawAmount : undefined);
+    res.json({
+      ok: true,
+      configured: Boolean(payload),
+      accountName: cfg.accountName,
+      payload,
+    });
   });
 
   // Mobile admin reads latest authoritative snapshot (accepts HMAC mobile-admin token OR verified Google Admin token)

@@ -30,6 +30,7 @@ import {
   INITIAL_TABLES,
 } from '../data/initialData';
 import {
+  BillRequest,
   CategorySale,
   DailyReport,
   DiningTable,
@@ -81,6 +82,55 @@ export function generateUniqueOrderId(isAdmin: boolean, nextOrderNum: number): s
 export function generateUniquePaymentId(): string {
   const rand = Math.random().toString(36).slice(2, 5);
   return `pay-${Date.now().toString(36)}-${rand}`;
+}
+
+export function generateUniqueBillRequestId(): string {
+  const rand = Math.random().toString(36).slice(2, 5);
+  return `bill-${Date.now().toString(36)}-${rand}`;
+}
+
+export function mergeKitchenTicketsIntoTables(
+  tables: DiningTable[],
+  tickets: KitchenOrder[]
+): { nextTables: DiningTable[]; changedTables: DiningTable[] } {
+  const cookingTickets = tickets.filter((t) => t.status === 'cooking');
+  if (cookingTickets.length === 0) {
+    return { nextTables: tables, changedTables: [] };
+  }
+  const changedTables: DiningTable[] = [];
+  const nextTables = tables.map((table) => {
+    const tableTickets = cookingTickets.filter((t) => t.tableId === table.id);
+    if (tableTickets.length === 0) return table;
+    const existingOrderIds = new Set(
+      table.orders.map((o) => o.orderId).filter((id): id is string => Boolean(id))
+    );
+    const addedOrders: DiningTable['orders'] = [];
+    for (const ticket of tableTickets) {
+      if (existingOrderIds.has(ticket.id)) continue;
+      for (const item of ticket.items) {
+        addedOrders.push({
+          orderId: ticket.id,
+          name: item.name,
+          qty: Math.max(1, Number(item.qty) || 1),
+          price: Math.max(0, Number(item.price) || 0),
+          status: item.done ? 'เสิร์ฟแล้ว' : 'กำลังปรุง',
+          ...(item.note ? { note: item.note } : {}),
+        });
+      }
+      existingOrderIds.add(ticket.id);
+    }
+    if (addedOrders.length === 0 && table.status === 'active') {
+      return table;
+    }
+    const updated: DiningTable = {
+      ...table,
+      status: 'active',
+      orders: addedOrders.length > 0 ? [...table.orders, ...addedOrders].slice(-50) : table.orders,
+    };
+    changedTables.push(updated);
+    return updated;
+  });
+  return { nextTables, changedTables };
 }
 
 function sanitizeTicketItems(items: KitchenOrder['items']) {
@@ -149,6 +199,7 @@ function serializeMenuPayload(item: MenuItem, isCreate: boolean) {
 
 function serializeTablePayload(table: DiningTable, isCreate: boolean) {
   const safeOrders = table.orders.slice(0, 50).map((o) => ({
+    ...(o.orderId ? { orderId: sanitizeId(o.orderId, 'ORD') } : {}),
     ...(typeof o.menuId === 'number' ? { menuId: o.menuId } : {}),
     name: clampStr(o.name, 100),
     qty: Math.max(1, Math.min(999, Math.round(o.qty))),
@@ -166,6 +217,8 @@ function serializeTablePayload(table: DiningTable, isCreate: boolean) {
     code: sanitizeId(table.code, 'TBL-01').slice(0, 32),
     isPublic: true,
     orders: safeOrders,
+    billRequested: Boolean(table.billRequested),
+    billRequestedAt: clampStr(table.billRequestedAt ?? '', 60),
     updatedAt: serverTimestamp(),
   };
   return isCreate ? { ...base, createdAt: serverTimestamp() } : base;
@@ -180,6 +233,28 @@ export function normalizeDocToTable(raw: Record<string, unknown>): DiningTable {
     status: raw.status === 'active' ? 'active' : 'free',
     code: String(raw.code ?? 'TBL-01'),
     orders: Array.isArray(raw.orders) ? (raw.orders as DiningTable['orders']) : [],
+    billRequested: raw.billRequested === true,
+    billRequestedAt: typeof raw.billRequestedAt === 'string' ? raw.billRequestedAt : '',
+  };
+}
+
+export function normalizeDocToBillRequest(raw: Record<string, unknown>): BillRequest {
+  const createdRaw = raw.createdAt as { toDate?: () => Date } | string | undefined;
+  let createdIso = new Date().toISOString();
+  if (createdRaw && typeof createdRaw === 'object' && typeof createdRaw.toDate === 'function') {
+    createdIso = createdRaw.toDate().toISOString();
+  } else if (typeof createdRaw === 'string') {
+    createdIso = createdRaw;
+  }
+  return {
+    id: String(raw.id ?? ''),
+    tableId: Number(raw.tableId) || 0,
+    tableName: String(raw.tableName ?? ''),
+    totalAmount: Number(raw.totalAmount) || 0,
+    itemCount: Number(raw.itemCount) || 0,
+    status: raw.status === 'settled' ? 'settled' : 'requested',
+    note: String(raw.note ?? ''),
+    createdAt: createdIso,
   };
 }
 
@@ -510,6 +585,7 @@ export async function createTableInDb(table: DiningTable): Promise<void> {
 export async function updateTableInDb(table: DiningTable): Promise<void> {
   const path = `tables/${getTableDocId(table.id)}`;
   const safeOrders = table.orders.slice(0, 50).map((o) => ({
+    ...(o.orderId ? { orderId: sanitizeId(o.orderId, 'ORD') } : {}),
     ...(typeof o.menuId === 'number' ? { menuId: o.menuId } : {}),
     name: clampStr(o.name, 100),
     qty: Math.max(1, Math.min(999, Math.round(o.qty))),
@@ -521,6 +597,48 @@ export async function updateTableInDb(table: DiningTable): Promise<void> {
     await updateDoc(doc(db, 'tables', getTableDocId(table.id)), {
       status: table.status,
       orders: safeOrders,
+      billRequested: Boolean(table.billRequested),
+      billRequestedAt: clampStr(table.billRequestedAt ?? '', 60),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function createBillRequestInDb(
+  req: BillRequest,
+  uid: string
+): Promise<void> {
+  const docId = sanitizeId(req.id, `bill-${Date.now()}`);
+  const path = `billRequests/${docId}`;
+  try {
+    await setDoc(doc(db, 'billRequests', docId), {
+      id: docId,
+      tableId: Math.max(1, Math.min(9999999999999, Math.round(req.tableId))),
+      tableDocId: getTableDocId(req.tableId),
+      tableName: clampStr(req.tableName, 60) || 'โต๊ะ',
+      totalAmount: Math.max(0, Math.min(10000000, Number(req.totalAmount) || 0)),
+      itemCount: Math.max(0, Math.min(10000, Math.round(req.itemCount) || 0)),
+      status: 'requested',
+      note: clampStr(req.note, 200),
+      createdByUid: sanitizeId(uid, GUEST_UID),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+    throw err;
+  }
+}
+
+export async function settleBillRequestInDb(requestId: string): Promise<void> {
+  const docId = sanitizeId(requestId, '');
+  if (!docId) return;
+  const path = `billRequests/${docId}`;
+  try {
+    await updateDoc(doc(db, 'billRequests', docId), {
+      status: 'settled',
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

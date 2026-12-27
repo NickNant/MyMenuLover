@@ -113,3 +113,22 @@ export async function pushAdminSnapshot(
     return false;
   }
 }
+
+export async function pushPaymentQrConfig(
+  firebaseIdToken: string,
+  payload: { promptPayId: string; accountName: string }
+): Promise<boolean> {
+  try {
+    const res = await fetch('/api/admin-sync/payment-config', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${firebaseIdToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

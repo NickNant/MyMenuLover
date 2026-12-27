@@ -118,6 +118,25 @@ export function buildTableOrderUrl(baseUrl: string, tableCode: string): string {
   return `${cleanBase}/?table=${encodeURIComponent(tableCode)}`;
 }
 
+export interface ServerPaymentQrResponse {
+  ok: boolean;
+  configured: boolean;
+  accountName: string;
+  payload: string | null;
+}
+
+export async function fetchPaymentQrPayload(amount: number): Promise<ServerPaymentQrResponse> {
+  const res = await fetch('/api/payment-qr', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount }),
+  });
+  if (!res.ok) {
+    throw new Error('ไม่สามารถสร้าง QR ชำระเงินได้');
+  }
+  return (await res.json()) as ServerPaymentQrResponse;
+}
+
 interface DownloadQrOptions {
   filename: string;
   title?: string;
@@ -193,6 +212,323 @@ export async function downloadQrPng(
       ctx.fillText(options.footer, canvasW / 2, y);
     }
   }
+
+  const dataUrl = out.toDataURL('image/png');
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = options.filename.endsWith('.png') ? options.filename : `${options.filename}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+export interface BillReceiptItem {
+  name: string;
+  qty: number;
+  price: number;
+  note?: string;
+}
+
+export interface DownloadBillReceiptOptions {
+  filename: string;
+  tableName: string;
+  accountName: string;
+  items: BillReceiptItem[];
+  totalAmount: number;
+  qrPayload: string | null;
+  timestamp?: string;
+}
+
+function wrapThaiCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  if (!text) return [];
+  const chars = Array.from(text);
+  const lines: string[] = [];
+  let current = '';
+  for (const ch of chars) {
+    const candidate = current + ch;
+    if (ctx.measureText(candidate).width > maxWidth && current.length > 0) {
+      lines.push(current);
+      current = ch;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Generates a single high-resolution PNG containing the full ordered food list, total amount,
+ * and scannable EMVCo Thai QR Payment (PromptPay) code, then triggers a download to the device.
+ */
+export async function downloadBillReceiptQrPng(
+  options: DownloadBillReceiptOptions
+): Promise<void> {
+  const canvasW = 860;
+  const padX = 56;
+  const contentW = canvasW - padX * 2;
+  const headerH = 168;
+  const sectionTitleH = 68;
+  const priceColW = 190;
+  const nameColW = contentW - priceColW - 20;
+
+  // Measure item rows using an offscreen canvas context first
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  if (!mctx) return;
+
+  interface MeasuredRow {
+    lines: string[];
+    noteLines: string[];
+    amountText: string;
+    rowH: number;
+  }
+
+  const rows: MeasuredRow[] = options.items.map((item) => {
+    mctx.font = '600 28px "Noto Sans Thai", system-ui, sans-serif';
+    const label = `x${item.qty}  ${item.name}`;
+    const lines = wrapThaiCanvasText(mctx, label, nameColW);
+    mctx.font = '400 22px "Noto Sans Thai", system-ui, sans-serif';
+    const noteLines = item.note ? wrapThaiCanvasText(mctx, item.note, nameColW) : [];
+    const lineHeight = 38;
+    const noteHeight = 30;
+    const rowH = Math.max(54, lines.length * lineHeight + noteLines.length * noteHeight + 24);
+    const amountText = `฿${(item.qty * item.price).toLocaleString('en-US')}`;
+    return { lines, noteLines, amountText, rowH };
+  });
+
+  const itemsH =
+    rows.length > 0 ? rows.reduce((sum, r) => sum + r.rowH, 0) + 16 : 84;
+  const totalBoxH = 104;
+  const hasQr = Boolean(options.qrPayload);
+  const qrBannerH = hasQr ? 68 : 0;
+  const qrSize = 460;
+  const qrSectionH = hasQr ? qrBannerH + qrSize + 150 : 96;
+  const footerH = 104;
+
+  const canvasH =
+    headerH +
+    36 +
+    sectionTitleH +
+    itemsH +
+    20 +
+    totalBoxH +
+    36 +
+    qrSectionH +
+    footerH;
+
+  let qrCanvas: HTMLCanvasElement | null = null;
+  if (options.qrPayload) {
+    qrCanvas = document.createElement('canvas');
+    await QRCode.toCanvas(qrCanvas, options.qrPayload, {
+      width: qrSize,
+      margin: 4,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF',
+      },
+    });
+  }
+
+  const out = document.createElement('canvas');
+  out.width = canvasW;
+  out.height = canvasH;
+  const ctx = out.getContext('2d');
+  if (!ctx) return;
+
+  // White background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Outer subtle border
+  ctx.strokeStyle = '#E0E2EC';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, canvasW - 4, canvasH - 4);
+
+  // Navy header band
+  ctx.fillStyle = '#142450';
+  ctx.fillRect(0, 0, canvasW, headerH);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 46px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('พอใจ คาเฟ่', canvasW / 2, 58);
+
+  ctx.fillStyle = '#DBE2FF';
+  ctx.font = '600 28px "Noto Sans Thai", system-ui, sans-serif';
+  const dateLabel =
+    options.timestamp ||
+    new Date().toLocaleString('th-TH', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  ctx.fillText(`สรุปรายการอาหาร · ${options.tableName}`, canvasW / 2, 108);
+
+  ctx.fillStyle = '#B8C4E8';
+  ctx.font = '400 22px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText(dateLabel, canvasW / 2, 142);
+
+  let y = headerH + 36;
+
+  // Section header
+  const totalQty = options.items.reduce((s, i) => s + i.qty, 0);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#142450';
+  ctx.font = 'bold 30px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('รายการอาหารที่รับประทาน', padX, y + 26);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#5C5F6E';
+  ctx.font = '600 24px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText(`${totalQty} รายการ`, canvasW - padX, y + 26);
+
+  y += sectionTitleH - 8;
+
+  ctx.strokeStyle = '#D5D8E2';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(canvasW - padX, y);
+  ctx.stroke();
+  y += 16;
+
+  // Item rows
+  if (rows.length === 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '400 26px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.fillText('ยังไม่มีรายการอาหารที่สั่ง', canvasW / 2, y + 34);
+    y += 84;
+  } else {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      let rowY = y + 28;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1A1C24';
+      ctx.font = '600 28px "Noto Sans Thai", system-ui, sans-serif';
+      for (const line of row.lines) {
+        ctx.fillText(line, padX, rowY);
+        rowY += 38;
+      }
+      if (row.noteLines.length > 0) {
+        ctx.fillStyle = '#6B7280';
+        ctx.font = '400 22px "Noto Sans Thai", system-ui, sans-serif';
+        for (const nLine of row.noteLines) {
+          ctx.fillText(`หมายเหตุ: ${nLine}`, padX + 18, rowY - 4);
+          rowY += 30;
+        }
+      }
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1A1C24';
+      ctx.font = '600 28px "JetBrains Mono", "Noto Sans Thai", monospace';
+      ctx.fillText(row.amountText, canvasW - padX, y + 28);
+
+      y += row.rowH;
+      if (i < rows.length - 1) {
+        ctx.strokeStyle = '#ECEEF4';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX, y - 6);
+        ctx.lineTo(canvasW - padX, y - 6);
+        ctx.stroke();
+      }
+    }
+  }
+
+  y += 20;
+
+  // Total box
+  ctx.fillStyle = '#F3F5FA';
+  ctx.fillRect(padX, y, contentW, totalBoxH);
+  ctx.strokeStyle = '#D5D8E2';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(padX, y, contentW, totalBoxH);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#142450';
+  ctx.font = 'bold 30px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('ยอดรวมทั้งหมด', padX + 28, y + totalBoxH / 2);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#B84A24';
+  ctx.font = 'bold 42px "JetBrains Mono", "Noto Sans Thai", monospace';
+  ctx.fillText(
+    `฿${options.totalAmount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`,
+    canvasW - padX - 28,
+    y + totalBoxH / 2
+  );
+
+  y += totalBoxH + 36;
+
+  // QR payment card
+  if (hasQr && qrCanvas) {
+    const qrCardX = padX;
+    const qrCardW = contentW;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(qrCardX, y, qrCardW, qrSectionH);
+    ctx.strokeStyle = '#D5D8E2';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(qrCardX, y, qrCardW, qrSectionH);
+
+    // Banner
+    ctx.fillStyle = '#142450';
+    ctx.fillRect(qrCardX, y, qrCardW, qrBannerH);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 28px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.fillText(
+      `Thai QR Payment · ${options.accountName || 'พอใจ คาเฟ่'}`,
+      canvasW / 2,
+      y + qrBannerH / 2
+    );
+
+    const qrX = (canvasW - qrSize) / 2;
+    const qrY = y + qrBannerH + 28;
+    ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+
+    ctx.fillStyle = '#142450';
+    ctx.font = 'bold 28px "JetBrains Mono", "Noto Sans Thai", monospace';
+    ctx.fillText(
+      `สแกนชำระ ฿${options.totalAmount.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`,
+      canvasW / 2,
+      qrY + qrSize + 40
+    );
+
+    ctx.fillStyle = '#5C5F6E';
+    ctx.font = '400 22px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.fillText('สแกนจ่ายด้วยแอปธนาคารได้ทุกธนาคาร', canvasW / 2, qrY + qrSize + 82);
+  } else {
+    ctx.fillStyle = '#F3F5FA';
+    ctx.fillRect(padX, y, contentW, qrSectionH);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5C5F6E';
+    ctx.font = '600 26px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.fillText('กรุณาแสดงภาพนี้แก่พนักงานเพื่อชำระเงิน', canvasW / 2, y + qrSectionH / 2);
+  }
+
+  y += qrSectionH;
+
+  // Footer
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#5C5F6E';
+  ctx.font = '600 24px "Noto Sans Thai", system-ui, sans-serif';
+  ctx.fillText('ขอบคุณที่ใช้บริการ พอใจ คาเฟ่', canvasW / 2, y + 52);
 
   const dataUrl = out.toDataURL('image/png');
   const link = document.createElement('a');

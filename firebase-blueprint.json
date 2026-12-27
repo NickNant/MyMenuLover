@@ -114,6 +114,15 @@
           "type": "array",
           "description": "Bounded list of current active order items at this table (max 50)."
         },
+        "billRequested": {
+          "type": "boolean",
+          "description": "Optional flag set when customer requests to end ordering and settle the full bill."
+        },
+        "billRequestedAt": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional timestamp/label for the latest bill request."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -586,6 +595,62 @@
         }
       },
       "required": ["id", "dateKey", "monthKey", "itemName", "supplier", "qty", "unit", "totalCost", "status", "note", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BillRequest": {
+      "title": "BillRequest",
+      "description": "Customer request to finish ordering and calculate the full table bill.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableId": {
+          "type": "number"
+        },
+        "tableDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["requested", "settled"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "tableId", "tableDocId", "tableName", "totalAmount", "itemCount", "status", "note", "createdByUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -600,6 +665,10 @@
     "/tables/{tableId}": {
       "schema": { "$ref": "#/entities/DiningTable" },
       "description": "Stores dining tables, zones, QR codes, and active order summaries."
+    },
+    "/billRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/BillRequest" },
+      "description": "Stores customer requests to end ordering and settle the table bill."
     },
     "/kitchenOrders/{orderId}": {
       "schema": { "$ref": "#/entities/KitchenOrder" },

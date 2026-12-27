@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, Plus, QrCode, UtensilsCrossed } from 'lucide-react';
 import {
   AppScreen,
+  BillRequest,
   CartEntry,
   CategorySale,
   DailyReport,
@@ -42,6 +43,7 @@ import { auth, db, handleFirestoreError, OperationType, signInWithGoogle, signOu
 import {
   checkIsUserAdmin,
   closeDayInDb,
+  createBillRequestInDb,
   createExpenseInDb,
   createKitchenOrderInDb,
   createMenuItemInDb,
@@ -51,9 +53,12 @@ import {
   deleteExpenseInDb,
   deleteSlipMetadataInDb,
   deleteSupplyOrderInDb,
+  generateUniqueBillRequestId,
   generateUniqueOrderId,
   generateUniquePaymentId,
   GUEST_UID,
+  mergeKitchenTicketsIntoTables,
+  normalizeDocToBillRequest,
   normalizeDocToDailyReport,
   normalizeDocToExpense,
   normalizeDocToMenu,
@@ -65,6 +70,7 @@ import {
   saveSlipMetadataInDb,
   saveStoreSettingsInDb,
   seedInitialDataToFirestore,
+  settleBillRequestInDb,
   syncMissingMenuItemsInDb,
   updateKitchenOrderInDb,
   updateMenuAvailabilityInDb,
@@ -79,6 +85,7 @@ import {
   fetchMobileAdminSnapshot,
   logoutMobileAdmin,
   pushAdminSnapshot,
+  pushPaymentQrConfig,
 } from './utils/mobileAdmin';
 import {
   startKitchenAlarmLoop,
@@ -246,10 +253,24 @@ function loadInitialState(): PersistedState {
       category: cat,
       amount: catSalesMap.get(cat) ?? 0,
     }));
+    const isGuestQr = resolveInitialQrCustomerMode();
+    const rawTables =
+      Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables : defaults.tables;
+    const sanitizedTables = isGuestQr
+      ? rawTables.map((t) =>
+          t.status === 'free'
+            ? { ...t, orders: [], billRequested: false, billRequestedAt: '' }
+            : t
+        )
+      : rawTables;
     return {
       menuItems: migratedMenu,
-      tables: Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables : defaults.tables,
-      kitchenOrders: Array.isArray(parsed.kitchenOrders) ? parsed.kitchenOrders : defaults.kitchenOrders,
+      tables: sanitizedTables,
+      kitchenOrders: isGuestQr
+        ? []
+        : Array.isArray(parsed.kitchenOrders)
+          ? parsed.kitchenOrders
+          : defaults.kitchenOrders,
       payments: Array.isArray(parsed.payments) ? parsed.payments : defaults.payments,
       categorySales: mergedCatSales,
       dailyRevenue: typeof parsed.dailyRevenue === 'number' ? parsed.dailyRevenue : defaults.dailyRevenue,
@@ -423,6 +444,14 @@ export default function App() {
 
   const seenOrderIdsRef = useRef<Set<string> | null>(null);
   const seenPaymentIdsRef = useRef<Set<string> | null>(null);
+  const seenBillRequestIdsRef = useRef<Set<string> | null>(null);
+  const syncedTableTicketKeysRef = useRef<Set<string>>(new Set());
+  const prevActiveTableStatusRef = useRef<'active' | 'free' | null>(null);
+  const isAdminRef = useRef(isAdmin);
+  useEffect(() => {
+    isAdminRef.current = isAdmin;
+  }, [isAdmin]);
+  const [billRequests, setBillRequests] = useState<BillRequest[]>([]);
 
   const navigateToScreen = (nextScreen: AppScreen) => {
     if (isCustomerQrView && nextScreen !== 'order') return;
@@ -532,6 +561,32 @@ export default function App() {
             .map((d) => normalizeDocToTable(d.data()))
             .sort((a, b) => a.id - b.id);
           setTables(dbTables);
+
+          // On guest/customer devices, clear any stale cached kitchen tickets, bill requests, or saved carts for closed (free) tables
+          if (!isAdminRef.current) {
+            const freeTableIds = new Set(
+              dbTables.filter((t) => t.status === 'free').map((t) => t.id)
+            );
+            if (freeTableIds.size > 0) {
+              setKitchenOrders((prev) =>
+                prev.some((o) => freeTableIds.has(o.tableId))
+                  ? prev.filter((o) => !freeTableIds.has(o.tableId))
+                  : prev
+              );
+              setBillRequests((prev) =>
+                prev.some((r) => freeTableIds.has(r.tableId))
+                  ? prev.filter((r) => !freeTableIds.has(r.tableId))
+                  : prev
+              );
+              try {
+                freeTableIds.forEach((id) => {
+                  window.localStorage.removeItem(`porjai_cart_table_${id}`);
+                });
+              } catch {
+                // Ignore storage errors
+              }
+            }
+          }
         },
         () => {
           // Storefront gracefully stays on local tables if not seeded yet
@@ -759,6 +814,27 @@ export default function App() {
           (err) => handleFirestoreError(err, OperationType.LIST, 'supplyOrders')
         )
       );
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'billRequests'), where('status', '==', 'requested'), limit(30)),
+          (snap) => {
+            const incoming = snap.docs.map((d) => normalizeDocToBillRequest(d.data()));
+            if (seenBillRequestIdsRef.current !== null) {
+              const newReqs = incoming.filter((r) => !seenBillRequestIdsRef.current!.has(r.id));
+              if (newReqs.length > 0) {
+                const newest = newReqs[0];
+                setToast(
+                  `${newest.tableName} จบรายการ / ขอเช็คบิล · ฿${newest.totalAmount.toLocaleString('en-US')}`
+                );
+                setAlarmActive(true);
+              }
+            }
+            seenBillRequestIdsRef.current = new Set(incoming.map((r) => r.id));
+            setBillRequests(incoming);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'billRequests')
+        )
+      );
     } else if (user?.emailVerified) {
       unsubs.push(
         onSnapshot(
@@ -777,6 +853,63 @@ export default function App() {
     };
   }, [authReady, uid, isAdmin, user?.emailVerified]);
 
+  // Live merged tables: reflects incoming mobile QR cooking orders and bill requests immediately
+  const displayTables = useMemo(() => {
+    const merged = mergeKitchenTicketsIntoTables(tables, kitchenOrders).nextTables;
+    const requestedTableIds = new Set(
+      billRequests.filter((r) => r.status === 'requested').map((r) => r.tableId)
+    );
+    return merged.map((t) =>
+      requestedTableIds.has(t.id) && !t.billRequested
+        ? { ...t, status: 'active' as const, billRequested: true }
+        : t
+    );
+  }, [tables, kitchenOrders, billRequests]);
+
+  // Admin automatically reconciles incoming guest QR orders & bill requests back to Firestore tables
+  useEffect(() => {
+    if (!authReady || !isAdmin || !isDbSeeded) return;
+    const { changedTables } = mergeKitchenTicketsIntoTables(tables, kitchenOrders);
+    const requestedTableIds = new Set(
+      billRequests.filter((r) => r.status === 'requested').map((r) => r.tableId)
+    );
+
+    for (const updated of changedTables) {
+      const orderKey = `${updated.id}:${updated.orders.map((o) => o.orderId ?? o.name).join(',')}`;
+      if (syncedTableTicketKeysRef.current.has(orderKey)) continue;
+      syncedTableTicketKeysRef.current.add(orderKey);
+      const shouldBill = requestedTableIds.has(updated.id) || Boolean(updated.billRequested);
+      void updateTableInDb({
+        ...updated,
+        billRequested: shouldBill,
+        billRequestedAt: shouldBill
+          ? updated.billRequestedAt ||
+            new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+          : '',
+      });
+    }
+
+    for (const table of tables) {
+      if (requestedTableIds.has(table.id) && (!table.billRequested || table.status !== 'active')) {
+        const billKey = `bill:${table.id}`;
+        if (syncedTableTicketKeysRef.current.has(billKey)) continue;
+        syncedTableTicketKeysRef.current.add(billKey);
+        const latest = changedTables.find((c) => c.id === table.id) ?? table;
+        void updateTableInDb({
+          ...latest,
+          status: 'active',
+          billRequested: true,
+          billRequestedAt: new Date().toLocaleTimeString('th-TH', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        });
+      } else if (!requestedTableIds.has(table.id)) {
+        syncedTableTicketKeysRef.current.delete(`bill:${table.id}`);
+      }
+    }
+  }, [authReady, isAdmin, isDbSeeded, tables, kitchenOrders, billRequests]);
+
   // Verified Google Admin pushes a sanitized live snapshot (without promptPayId) so password-unlocked mobile admin stays in sync
   useEffect(() => {
     if (!authReady || !isAdmin || !user) return;
@@ -786,7 +919,7 @@ export default function App() {
         .then((idToken) =>
           pushAdminSnapshot(idToken, {
             menuItems,
-            tables,
+            tables: displayTables,
             kitchenOrders,
             payments,
             categorySales,
@@ -810,7 +943,7 @@ export default function App() {
     isAdmin,
     user,
     menuItems,
-    tables,
+    displayTables,
     kitchenOrders,
     payments,
     categorySales,
@@ -823,6 +956,27 @@ export default function App() {
     supplyOrders,
     businessDate,
   ]);
+
+  // Verified Google Admin syncs PromptPay ID to server so unauthenticated mobile customers can render payment QR
+  useEffect(() => {
+    if (!authReady || !isAdmin || !user) return;
+    let cancelled = false;
+    user
+      .getIdToken()
+      .then((idToken) => {
+        if (cancelled) return;
+        return pushPaymentQrConfig(idToken, {
+          promptPayId: promptPayConfig.promptPayId,
+          accountName: promptPayConfig.accountName,
+        });
+      })
+      .catch(() => {
+        // Non-blocking fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isAdmin, user, promptPayConfig.promptPayId, promptPayConfig.accountName]);
 
   // Refresh live synced snapshot while viewing in password-unlocked mobile admin mode
   const refreshMobileAdminSnapshot = useCallback(async () => {
@@ -901,17 +1055,55 @@ export default function App() {
     }
   };
 
-  // Always start with an empty cart so mobile QR scans never carry over old items
-  const [cart, setCart] = useState<Record<number, CartEntry>>({});
+  // Load saved cart only if the current table is already open (active); start empty when table is free
+  const [cart, setCart] = useState<Record<number, CartEntry>>(() => {
+    try {
+      const targetTable = initial.tables.find((t) => t.id === activeTableId);
+      if (targetTable?.status === 'active') {
+        const rawCart = window.localStorage.getItem(`porjai_cart_table_${activeTableId}`);
+        if (rawCart) {
+          const parsed = JSON.parse(rawCart) as Record<number, CartEntry>;
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } else {
+        window.localStorage.removeItem(`porjai_cart_table_${activeTableId}`);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return {};
+  });
 
-  // On fresh QR scan (?table=...), also clear any stale order banners/slip state
+  // Restore or clear cart when switching tables: remember cart while open (active), clear while closed (free)
+  const lastCartTableIdRef = useRef<number>(activeTableId);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('table')) {
+    if (lastCartTableIdRef.current === activeTableId) return;
+    lastCartTableIdRef.current = activeTableId;
+    const targetTable = tables.find((t) => t.id === activeTableId);
+    if (targetTable?.status === 'active') {
+      try {
+        const rawCart = window.localStorage.getItem(`porjai_cart_table_${activeTableId}`);
+        if (rawCart) {
+          const parsed = JSON.parse(rawCart) as Record<number, CartEntry>;
+          if (parsed && typeof parsed === 'object') {
+            setCart(parsed);
+            return;
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      setCart({});
+    } else {
       setCart({});
       setCartResetKey((k) => k + 1);
+      try {
+        window.localStorage.removeItem(`porjai_cart_table_${activeTableId}`);
+      } catch {
+        // Ignore storage errors
+      }
     }
-  }, []);
+  }, [activeTableId, tables]);
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [addTableModalOpen, setAddTableModalOpen] = useState(false);
@@ -964,9 +1156,40 @@ export default function App() {
   }, [toast]);
 
   const activeTable = useMemo(
-    () => tables.find((t) => t.id === activeTableId) ?? tables[0],
-    [tables, activeTableId]
+    () => displayTables.find((t) => t.id === activeTableId) ?? displayTables[0],
+    [displayTables, activeTableId]
   );
+
+  // Remember in-progress cart while the table is open (active); remove saved cart once cleared/closed
+  useEffect(() => {
+    if (!activeTable) return;
+    try {
+      const key = `porjai_cart_table_${activeTable.id}`;
+      if (activeTable.status === 'active' && Object.keys(cart).length > 0) {
+        window.localStorage.setItem(key, JSON.stringify(cart));
+      } else {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [cart, activeTable]);
+
+  // Detect when staff closes/settles the guest's table remotely (or table loads as free) and cleanly reset stale state
+  useEffect(() => {
+    if (!activeTable) return;
+    const prevStatus = prevActiveTableStatusRef.current;
+    prevActiveTableStatusRef.current = activeTable.status;
+    if (prevStatus === 'active' && activeTable.status === 'free' && effectiveScreen === 'order') {
+      setCart({});
+      setCartResetKey((k) => k + 1);
+      setKitchenOrders((prev) =>
+        isAdmin ? prev : prev.filter((o) => o.tableId !== activeTable.id)
+      );
+      setBillRequests((prev) => prev.filter((r) => r.tableId !== activeTable.id));
+      setToast(`ปิดบิล${activeTable.name}เรียบร้อยแล้ว ขอบคุณที่ใช้บริการครับ`);
+    }
+  }, [activeTable, effectiveScreen, isAdmin]);
 
   const handleChangeQty = (menuId: number, delta: number) => {
     setCart((prev) => {
@@ -1021,23 +1244,32 @@ export default function App() {
       items: ticketItems,
     };
 
-    setKitchenOrders((prev) => [newTicket, ...prev]);
+    const isTableAlreadyOpen = activeTable.status === 'active';
+    const addedOrders = orderedEntries.map(({ item, entry }) => ({
+      orderId,
+      menuId: item.id,
+      name: item.name,
+      qty: entry.qty,
+      price: item.price,
+      status: 'กำลังปรุง' as const,
+      note: entry.note.trim() || undefined,
+    }));
+
+    setKitchenOrders((prev) =>
+      isTableAlreadyOpen
+        ? [newTicket, ...prev]
+        : [newTicket, ...prev.filter((o) => o.tableId !== activeTable.id)]
+    );
 
     setTables((prev) =>
       prev.map((t) => {
         if (t.id !== activeTable.id) return t;
-        const addedOrders = orderedEntries.map(({ item, entry }) => ({
-          menuId: item.id,
-          name: item.name,
-          qty: entry.qty,
-          price: item.price,
-          status: 'กำลังปรุง' as const,
-          note: entry.note.trim() || undefined,
-        }));
         return {
           ...t,
           status: 'active',
-          orders: [...t.orders, ...addedOrders],
+          billRequested: false,
+          billRequestedAt: '',
+          orders: isTableAlreadyOpen ? [...t.orders, ...addedOrders] : addedOrders,
         };
       })
     );
@@ -1048,15 +1280,21 @@ export default function App() {
     }
 
     setCart({});
-    setToast(`ส่งออเดอร์ #${orderId} เข้าครัวแล้ว`);
+    try {
+      window.localStorage.removeItem(`porjai_cart_table_${activeTable.id}`);
+    } catch {
+      // Ignore storage errors
+    }
+    setToast(`ส่งออร์เดอร์ #${orderId} เรียบร้อยแล้ว`);
 
     const actorUid = user?.emailVerified ? user.uid : GUEST_UID;
     createKitchenOrderInDb(newTicket, actorUid)
       .then(() => {
         if (isAdmin && isDbSeeded) {
-          const updatedTable = tables.find((t) => t.id === activeTable.id);
+          const updatedTable = displayTables.find((t) => t.id === activeTable.id);
           if (updatedTable) {
             const addedOrders = orderedEntries.map(({ item, entry }) => ({
+              orderId,
               menuId: item.id,
               name: item.name,
               qty: entry.qty,
@@ -1064,9 +1302,14 @@ export default function App() {
               status: 'กำลังปรุง' as const,
               note: entry.note.trim() || undefined,
             }));
+            syncedTableTicketKeysRef.current.add(
+              `${updatedTable.id}:${[...updatedTable.orders, ...addedOrders].map((o) => o.orderId ?? o.name).join(',')}`
+            );
             void updateTableInDb({
               ...updatedTable,
               status: 'active',
+              billRequested: false,
+              billRequestedAt: '',
               orders: [...updatedTable.orders, ...addedOrders],
             });
           }
@@ -1270,26 +1513,220 @@ export default function App() {
     setToast(`ยืนยันส่งอาหาร ${target.table} เรียบร้อย`);
   };
 
-  const handleToggleTableStatus = (tableId: number) => {
+  const handleOpenTable = (tableId: number) => {
+    const currentTable = displayTables.find((t) => t.id === tableId);
+    if (!currentTable) return;
     setTables((prev) =>
-      prev.map((t) => {
-        if (t.id !== tableId) return t;
-        const nextStatus = t.status === 'active' ? 'free' : 'active';
-        setToast(nextStatus === 'free' ? `เคลียร์${t.name}เรียบร้อย` : `เปิด${t.name}เรียบร้อย`);
-        return {
-          ...t,
-          status: nextStatus,
-          orders: nextStatus === 'free' ? [] : t.orders,
-        };
-      })
+      prev.map((t) =>
+        t.id === tableId ? { ...t, status: 'active', billRequested: false, billRequestedAt: '' } : t
+      )
     );
-    const currentTable = tables.find((t) => t.id === tableId);
-    if (currentTable && isAdmin && isDbSeeded) {
-      const nextStatus = currentTable.status === 'active' ? 'free' : 'active';
+    if (isAdmin && isDbSeeded) {
       void updateTableInDb({
         ...currentTable,
-        status: nextStatus,
-        orders: nextStatus === 'free' ? [] : currentTable.orders,
+        status: 'active',
+        billRequested: false,
+        billRequestedAt: '',
+      });
+    }
+    setToast(`เปิด${currentTable.name}เรียบร้อยแล้ว`);
+  };
+
+  const handleCloseTableAndSettle = (
+    tableId: number,
+    options: {
+      method: string;
+      amount: number;
+      alreadyPaid: boolean;
+      slip?: { url: string; fileName: string; record?: SlipRecord };
+    }
+  ) => {
+    const targetTable = displayTables.find((t) => t.id === tableId);
+    if (!targetTable) return;
+
+    const nowTime = new Date().toLocaleTimeString('th-TH', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    // 1. Mark all active kitchen tickets for this table as served
+    const pendingTickets = kitchenOrders.filter(
+      (o) => o.tableId === tableId && o.status === 'cooking'
+    );
+    if (pendingTickets.length > 0) {
+      setKitchenOrders((prev) =>
+        prev.map((order) =>
+          order.tableId === tableId && order.status === 'cooking'
+            ? { ...order, status: 'served', items: order.items.map((i) => ({ ...i, done: true })) }
+            : order
+        )
+      );
+      if (isAdmin && isDbSeeded) {
+        for (const ticket of pendingTickets) {
+          void updateKitchenOrderInDb({
+            ...ticket,
+            status: 'served',
+            items: ticket.items.map((i) => ({ ...i, done: true })),
+          });
+        }
+      }
+    }
+
+    // 2. Settle any open bill requests for this table
+    const openReqs = billRequests.filter((r) => r.tableId === tableId && r.status === 'requested');
+    if (openReqs.length > 0) {
+      setBillRequests((prev) => prev.filter((r) => r.tableId !== tableId));
+      if (isAdmin && isDbSeeded) {
+        for (const req of openReqs) {
+          void settleBillRequestInDb(req.id);
+        }
+      }
+    }
+
+    const actorUid = user?.emailVerified ? user.uid : GUEST_UID;
+    const slip = options.slip;
+
+    if (slip?.record) {
+      setSlips((prev) => [slip.record!, ...prev.filter((s) => s.fileName !== slip.record!.fileName)]);
+    }
+
+    // 3. Record payment & sales totals if unpaid and amount > 0
+    if (!options.alreadyPaid && options.amount > 0) {
+      const orderId = generateUniqueOrderId(isAdmin && isDbSeeded, nextOrderNum);
+      if (isAdmin && isDbSeeded) {
+        setNextOrderNum((n) => n + 1);
+      }
+      const methodLabel =
+        slip?.url && !options.method.includes('แนบสลิป')
+          ? `${options.method} (แนบสลิป)`
+          : options.method;
+      const payment: PaymentRecord = {
+        id: generateUniquePaymentId(),
+        orderId,
+        table: targetTable.name,
+        method: methodLabel,
+        amount: options.amount,
+        status: 'ชำระแล้ว',
+        timestamp: `เวลา ${nowTime}`,
+        slipUrl: slip?.url,
+        slipFileName: slip?.fileName,
+      };
+      setPayments((prev) => [payment, ...prev]);
+      setDailyRevenue((r) => r + options.amount);
+      setOrderCount((c) => c + 1);
+
+      const nextCategorySales = categorySales.map((cs) => {
+        const delta = targetTable.orders.reduce((sum, order) => {
+          const matched = menuItems.find(
+            (m) => (order.menuId && m.id === order.menuId) || m.name === order.name
+          );
+          return matched?.category === cs.category ? sum + order.qty * order.price : sum;
+        }, 0);
+        return delta > 0 ? { ...cs, amount: cs.amount + delta } : cs;
+      });
+      setCategorySales(nextCategorySales);
+
+      void createPaymentInDb(payment, actorUid)
+        .then(() => {
+          if (slip?.record) {
+            void saveSlipMetadataInDb(slip.record, actorUid);
+          }
+        })
+        .catch(() => {
+          // Non-blocking fallback
+        });
+      if (isAdmin && isDbSeeded) {
+        void updateStoreStatsInDb({
+          dailyRevenue: dailyRevenue + options.amount,
+          orderCount: orderCount + 1,
+          nextOrderNum: nextOrderNum + 1,
+          categorySales: nextCategorySales,
+        });
+      }
+    } else if (slip?.record) {
+      void saveSlipMetadataInDb(slip.record, actorUid);
+    }
+
+    // 4. Reset table to free & empty orders
+    const clearedTable: DiningTable = {
+      ...targetTable,
+      status: 'free',
+      orders: [],
+      billRequested: false,
+      billRequestedAt: '',
+    };
+    setTables((prev) => prev.map((t) => (t.id === tableId ? clearedTable : t)));
+    if (isAdmin && isDbSeeded) {
+      void updateTableInDb(clearedTable);
+    }
+
+    setToast(
+      !options.alreadyPaid && options.amount > 0
+        ? slip?.url
+          ? `รับชำระ ฿${options.amount.toLocaleString('en-US')} พร้อมบันทึกสลิป และปิด${targetTable.name}เรียบร้อยแล้ว`
+          : `รับชำระ ฿${options.amount.toLocaleString('en-US')} และปิด${targetTable.name}เรียบร้อยแล้ว`
+        : slip?.url
+          ? `บันทึกสลิปและปิด${targetTable.name}เรียบร้อยแล้ว`
+          : `ปิด${targetTable.name}เรียบร้อยแล้ว`
+    );
+  };
+
+  const handleRequestBill = async (note = '') => {
+    if (!activeTable) return;
+    const totalAmount = activeTable.orders.reduce((s, o) => s + o.qty * o.price, 0);
+    const itemCount = activeTable.orders.reduce((s, o) => s + o.qty, 0);
+    const timeLabel = new Date().toLocaleTimeString('th-TH', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const billReq: BillRequest = {
+      id: generateUniqueBillRequestId(),
+      tableId: activeTable.id,
+      tableName: activeTable.name,
+      totalAmount,
+      itemCount,
+      status: 'requested',
+      note,
+      createdAt: new Date().toISOString(),
+    };
+
+    setBillRequests((prev) => [billReq, ...prev.filter((r) => r.tableId !== activeTable.id)]);
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === activeTable.id
+          ? { ...t, status: 'active', billRequested: true, billRequestedAt: timeLabel }
+          : t
+      )
+    );
+    setToast(`แจ้งจบรายการและเรียกคิดเงิน${activeTable.name}แล้ว กรุณารอพนักงานสักครู่ครับ`);
+
+    const actorUid = user?.emailVerified ? user.uid : GUEST_UID;
+    try {
+      await createBillRequestInDb(billReq, actorUid);
+      if (isAdmin && isDbSeeded) {
+        await updateTableInDb({
+          ...activeTable,
+          status: 'active',
+          billRequested: true,
+          billRequestedAt: timeLabel,
+        });
+      }
+    } catch {
+      // Keeps local requested banner visible
+    }
+  };
+
+  const handleToggleTableStatus = (tableId: number) => {
+    const currentTable = displayTables.find((t) => t.id === tableId);
+    if (!currentTable) return;
+    if (currentTable.status === 'free') {
+      handleOpenTable(tableId);
+    } else {
+      handleCloseTableAndSettle(tableId, {
+        method: 'เงินสด',
+        amount: 0,
+        alreadyPaid: true,
       });
     }
   };
@@ -1345,6 +1782,15 @@ export default function App() {
     setPromptPayConfig(merged);
     if (isAdmin && user) {
       void saveStoreSettingsInDb(merged, user.uid);
+      void user
+        .getIdToken()
+        .then((idToken) =>
+          pushPaymentQrConfig(idToken, {
+            promptPayId: merged.promptPayId,
+            accountName: merged.accountName,
+          })
+        )
+        .catch(() => {});
       setToast('บันทึกการตั้งค่าลง Firebase แล้ว');
     } else {
       setToast('อัปเดตการตั้งค่าในเครื่องแล้ว (เข้าสู่ระบบแอดมินเพื่อซิงก์ Firebase)');
@@ -1756,7 +2202,7 @@ export default function App() {
         {effectiveScreen === 'order' && (
           <OrderView
             menuItems={menuItems}
-            tables={tables}
+            tables={displayTables}
             activeTableId={activeTableId}
             onSelectTable={handleSelectTable}
             cart={cart}
@@ -1764,6 +2210,7 @@ export default function App() {
             onChangeNote={handleChangeNote}
             onSendToKitchen={handleSendToKitchen}
             onConfirmPayment={handleConfirmPayment}
+            onRequestBill={handleRequestBill}
             onGoToKitchen={() => navigateToScreen('kitchen')}
             paymentModalOpen={paymentModalOpen}
             onOpenPaymentModal={() => setPaymentModalOpen(true)}
@@ -1777,6 +2224,9 @@ export default function App() {
         {!isCustomerQrView && effectiveScreen === 'kitchen' && (
           <KitchenView
             orders={kitchenOrders}
+            billRequestedTableIds={displayTables
+              .filter((t) => t.billRequested)
+              .map((t) => t.id)}
             baseServedTotal={BASE_SERVED_TOTAL}
             onToggleItem={handleToggleKitchenItem}
             onMarkServed={handleMarkOrderServed}
@@ -1795,9 +2245,13 @@ export default function App() {
 
         {!isCustomerQrView && effectiveScreen === 'tables' && (
           <TablesView
-            tables={tables}
+            tables={displayTables}
+            payments={payments}
+            promptPayConfig={promptPayConfig}
             baseUrl={promptPayConfig.baseUrl}
             onToggleTableStatus={handleToggleTableStatus}
+            onOpenTable={handleOpenTable}
+            onCloseTableAndSettle={handleCloseTableAndSettle}
             onAddTable={handleAddTable}
             onOpenTableForOrdering={handleOpenTableForOrdering}
             addTableModalOpen={addTableModalOpen}
@@ -1809,7 +2263,7 @@ export default function App() {
         {!isCustomerQrView && effectiveScreen === 'admin' && (
           <AdminView
             menuItems={menuItems}
-            tables={tables}
+            tables={displayTables}
             payments={payments}
             categorySales={categorySales}
             dailyRevenue={dailyRevenue}

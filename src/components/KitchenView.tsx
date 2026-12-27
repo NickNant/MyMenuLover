@@ -14,6 +14,7 @@ import { KitchenOrder } from '../types';
 
 interface KitchenViewProps {
   orders: KitchenOrder[];
+  billRequestedTableIds?: number[];
   baseServedTotal: number;
   onToggleItem: (orderId: string, itemId: string) => void;
   onMarkServed: (orderId: string) => void;
@@ -44,6 +45,7 @@ function loadKitchenFilter(): KitchenFilter {
 
 export function KitchenView({
   orders,
+  billRequestedTableIds = [],
   baseServedTotal,
   onToggleItem,
   onMarkServed,
@@ -256,7 +258,14 @@ export function KitchenView({
                 <div>
                   <header className="flex items-start justify-between gap-2 pb-3 border-b border-outline-variant/60">
                     <div>
-                      <h2 className="text-lg font-semibold text-on-surface">{order.table}</h2>
+                      <h2 className="text-lg font-semibold text-on-surface flex items-center gap-2 flex-wrap">
+                        <span>{order.table}</span>
+                        {billRequestedTableIds.includes(order.tableId) && (
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded bg-secondary/15 text-secondary">
+                            รอเช็คบิล
+                          </span>
+                        )}
+                      </h2>
                       <p className="font-mono text-xs text-on-surface-variant tabular-nums mt-0.5">
                         #{order.id} · {order.timeLabel}
                       </p>

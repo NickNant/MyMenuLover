@@ -86,7 +86,7 @@ service cloud.firestore {
 
     function isValidDiningTable(data) {
       return data.keys().hasAll(['id', 'name', 'zone', 'seats', 'status', 'code', 'isPublic', 'orders', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'zone', 'seats', 'status', 'code', 'isPublic', 'orders', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'zone', 'seats', 'status', 'code', 'isPublic', 'orders', 'billRequested', 'billRequestedAt', 'createdAt', 'updatedAt']) &&
         data.id is number && data.id >= 1 && data.id <= 9999999999999 &&
         isValidShortString(data.name, 1, 60) &&
         isValidZone(data.zone) &&
@@ -96,6 +96,24 @@ service cloud.firestore {
         data.isPublic is bool &&
         data.orders is list && data.orders.size() <= 50 &&
         (data.orders.size() == 0 || data.orders[0] is map) &&
+        (!('billRequested' in data) || data.billRequested is bool) &&
+        (!('billRequestedAt' in data) || isValidShortString(data.billRequestedAt, 0, 60)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBillRequest(data) {
+      return data.keys().hasAll(['id', 'tableId', 'tableDocId', 'tableName', 'totalAmount', 'itemCount', 'status', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tableId', 'tableDocId', 'tableName', 'totalAmount', 'itemCount', 'status', 'note', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidShortString(data.id, 1, 64) && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.tableId is number && data.tableId >= 1 && data.tableId <= 9999999999999 &&
+        isValidId(data.tableDocId) &&
+        isValidShortString(data.tableName, 1, 60) &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 10000 &&
+        data.status is string && data.status in ['requested', 'settled'] &&
+        isValidShortString(data.note, 0, 200) &&
+        isValidId(data.createdByUid) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -289,7 +307,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'zone', 'seats', 'status', 'code', 'isPublic', 'orders', 'updatedAt']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'zone', 'seats', 'status', 'code', 'isPublic', 'orders', 'billRequested', 'billRequestedAt', 'updatedAt']) &&
         isAdmin();
       allow delete: if isValidId(tableId) && isAdmin();
     }
@@ -455,6 +473,32 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'monthKey', 'itemName', 'supplier', 'qty', 'unit', 'totalCost', 'status', 'note', 'updatedAt']) &&
         isAdmin();
       allow delete: if isValidId(supplyId) && isAdmin();
+    }
+
+    // ---------- Table Bill / Check-Bill Requests ----------
+    match /billRequests/{requestId} {
+      allow get: if isValidId(requestId) && isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().createdByUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) && isValidBillRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status == 'requested' &&
+        exists(/databases/$(database)/documents/tables/$(incoming().tableDocId)) &&
+        (
+          (isVerifiedUser() && incoming().createdByUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().createdByUid == 'guest-qr')
+        );
+      allow update: if isValidBillRequest(incoming()) && isVerifiedUser() && isValidId(requestId) &&
+        incoming().id == existing().id &&
+        incoming().tableId == existing().tableId &&
+        incoming().tableDocId == existing().tableDocId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(requestId) && isAdmin();
     }
   }
 }

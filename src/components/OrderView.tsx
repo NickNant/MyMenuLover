@@ -14,15 +14,20 @@ import {
   MessageSquareText,
   Download,
   AlertCircle,
+  ReceiptText,
+  BellRing,
 } from 'lucide-react';
 import { CartEntry, DiningTable, MenuCategory, MenuItem, PromptPayConfig, SlipRecord } from '../types';
 import { MENU_CATEGORIES, sortMenuItemsForDisplay } from '../data/initialData';
 import {
+  downloadBillReceiptQrPng,
   downloadQrPng,
+  fetchPaymentQrPayload,
   generatePromptPayPayload,
   parsePromptPayId,
 } from '../utils/promptpay';
 import { compressImageFile, uploadPaymentSlip } from '../utils/slipUpload';
+import { speakThaiPrompt, warmUpThaiVoice } from '../utils/voicePrompt';
 import { FoodImage } from './FoodImage';
 import { QrCodeSvg } from './QrCodeSvg';
 import { Modal } from './Modal';
@@ -42,6 +47,7 @@ interface OrderViewProps {
     orderId?: string,
     slip?: { url: string; fileName: string; record?: SlipRecord }
   ) => void;
+  onRequestBill?: (note?: string) => Promise<void> | void;
   onGoToKitchen: () => void;
   paymentModalOpen: boolean;
   onOpenPaymentModal: () => void;
@@ -61,6 +67,7 @@ export function OrderView({
   onChangeNote,
   onSendToKitchen,
   onConfirmPayment,
+  onRequestBill,
   onGoToKitchen,
   paymentModalOpen,
   onOpenPaymentModal,
@@ -69,6 +76,9 @@ export function OrderView({
   isCustomerMode = false,
   cartResetKey = 0,
 }: OrderViewProps) {
+  const [billSummaryOpen, setBillSummaryOpen] = useState(false);
+  const [billSubmitting, setBillSubmitting] = useState(false);
+  const [billNote, setBillNote] = useState('');
   const [activeCategory, setActiveCategory] = useState<'ทั้งหมด' | MenuCategory>(() => {
     try {
       const saved = window.sessionStorage.getItem('porjai_order_cat');
@@ -94,6 +104,10 @@ export function OrderView({
   const [selectedDishId, setSelectedDishId] = useState<number | null>(null);
 
   useEffect(() => {
+    warmUpThaiVoice();
+  }, []);
+
+  useEffect(() => {
     if (cartResetKey === 0) return;
     setLastOrderId(null);
     setPaidSuccess(false);
@@ -101,6 +115,10 @@ export function OrderView({
     setSlipDataUrl(null);
     setSlipError(null);
     setSavedSlipLink(null);
+    setBillSummaryOpen(false);
+    setBillNote('');
+    setServerQrPayload(null);
+    setBillServerQrPayload(null);
   }, [cartResetKey]);
 
   const selectedDish = useMemo(
@@ -148,24 +166,137 @@ export function OrderView({
     return activeTable.orders.reduce((sum, o) => sum + o.qty * o.price, 0);
   }, [activeTable]);
 
-  const payableAmount = cartSummary.total > 0 ? cartSummary.total : tableExistingTotal;
+  const tableExistingCount = useMemo(() => {
+    if (!activeTable) return 0;
+    return activeTable.orders.reduce((sum, o) => sum + o.qty, 0);
+  }, [activeTable]);
+
+  const payableAmount = tableExistingTotal > 0 ? tableExistingTotal + cartSummary.total : cartSummary.total;
+
+  const handleTriggerRequestBill = async () => {
+    if (!onRequestBill) return;
+    setBillSubmitting(true);
+    try {
+      await onRequestBill(billNote.trim());
+      setBillNote('');
+    } finally {
+      setBillSubmitting(false);
+    }
+  };
 
   const parsedPromptPay = useMemo(
     () => parsePromptPayId(promptPayConfig.promptPayId),
     [promptPayConfig.promptPayId]
   );
 
-  const promptPayPayload = useMemo(() => {
+  const localPromptPayPayload = useMemo(() => {
     if (!parsedPromptPay) return null;
     return generatePromptPayPayload(parsedPromptPay.digits, payableAmount);
   }, [parsedPromptPay, payableAmount]);
+
+  const billLocalQrPayload = useMemo(() => {
+    if (!parsedPromptPay || tableExistingTotal <= 0) return null;
+    return generatePromptPayPayload(parsedPromptPay.digits, tableExistingTotal);
+  }, [parsedPromptPay, tableExistingTotal]);
+
+  const [serverQrPayload, setServerQrPayload] = useState<string | null>(null);
+  const [billServerQrPayload, setBillServerQrPayload] = useState<string | null>(null);
+  const [serverQrAccountName, setServerQrAccountName] = useState<string | null>(null);
+  const [serverQrLoading, setServerQrLoading] = useState(false);
+  const [billServerQrLoading, setBillServerQrLoading] = useState(false);
+  const [savingBillImage, setSavingBillImage] = useState(false);
+
+  const promptPayPayload = localPromptPayPayload ?? serverQrPayload;
+  const billQrPayload = billLocalQrPayload ?? billServerQrPayload;
+  const displayAccountName =
+    serverQrAccountName || promptPayConfig.accountName || 'พอใจ คาเฟ่';
+
+  useEffect(() => {
+    if (!paymentModalOpen || localPromptPayPayload || payableAmount <= 0) {
+      if (!paymentModalOpen) {
+        setServerQrLoading(false);
+      }
+      return;
+    }
+    let cancelled = false;
+    setServerQrLoading(true);
+    fetchPaymentQrPayload(payableAmount)
+      .then((res) => {
+        if (cancelled) return;
+        setServerQrPayload(res.configured && res.payload ? res.payload : null);
+        if (res.accountName) setServerQrAccountName(res.accountName);
+      })
+      .catch(() => {
+        if (!cancelled) setServerQrPayload(null);
+      })
+      .finally(() => {
+        if (!cancelled) setServerQrLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [paymentModalOpen, localPromptPayPayload, payableAmount]);
+
+  useEffect(() => {
+    if (!billSummaryOpen || billLocalQrPayload || tableExistingTotal <= 0) {
+      if (!billSummaryOpen) {
+        setBillServerQrLoading(false);
+      }
+      return;
+    }
+    let cancelled = false;
+    setBillServerQrLoading(true);
+    fetchPaymentQrPayload(tableExistingTotal)
+      .then((res) => {
+        if (cancelled) return;
+        setBillServerQrPayload(res.configured && res.payload ? res.payload : null);
+        if (res.accountName) setServerQrAccountName(res.accountName);
+      })
+      .catch(() => {
+        if (!cancelled) setBillServerQrPayload(null);
+      })
+      .finally(() => {
+        if (!cancelled) setBillServerQrLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [billSummaryOpen, billLocalQrPayload, tableExistingTotal]);
+
+  const handleSaveBillReceiptImage = async () => {
+    if (!activeTable || activeTable.orders.length === 0 || savingBillImage) return;
+    setSavingBillImage(true);
+    try {
+      await downloadBillReceiptQrPng({
+        filename: `bill-${activeTable.code.toLowerCase()}-${tableExistingTotal}.png`,
+        tableName: activeTable.name,
+        accountName: displayAccountName,
+        items: activeTable.orders.map((o) => ({
+          name: o.name,
+          qty: o.qty,
+          price: o.price,
+          note: o.note,
+        })),
+        totalAmount: tableExistingTotal,
+        qrPayload: billQrPayload,
+      });
+    } finally {
+      setSavingBillImage(false);
+    }
+  };
 
   const handleSendOrder = () => {
     const orderId = onSendToKitchen();
     if (orderId) {
       setLastOrderId(orderId);
       setExpandedNoteId(null);
+      speakThaiPrompt('รับออร์เดอร์แล้วค่ะ');
     }
+  };
+
+  const handleOpenBillSummary = () => {
+    setBillSummaryOpen(true);
+    speakThaiPrompt('สแกนคิวอาร์เพียงชำระเงินได้เลยค่ะ หรือกดเรียกพนักงาน');
   };
 
   const handleOpenPay = () => {
@@ -247,7 +378,7 @@ export function OrderView({
       filename: `promptpay-${activeTable?.code ?? 'order'}-${payableAmount}.png`,
       title: 'Thai QR Payment · พร้อมเพย์',
       subtitle: `฿${payableAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      footer: `${promptPayConfig.accountName || 'พอใจ คาเฟ่'} · ${activeTable?.name ?? ''}`,
+      footer: `${displayAccountName} · ${activeTable?.name ?? ''}`,
       headerBg: '#142450',
       darkColor: '#000000',
     });
@@ -318,6 +449,64 @@ export function OrderView({
               ดูสถานะในครัว
             </button>
           )}
+        </section>
+      )}
+
+      {/* Ordered Items & Request Bill Banner (synced across mobile & POS) */}
+      {activeTable && (tableExistingCount > 0 || activeTable.billRequested) && (
+        <section
+          className={`rounded-xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            activeTable.billRequested
+              ? 'bg-secondary/10 border-secondary/35'
+              : 'bg-surface-lowest border-outline-variant/80'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setBillSummaryOpen(true)}
+            className="flex items-start gap-2.5 text-left min-w-0 cursor-pointer group"
+          >
+            {activeTable.billRequested ? (
+              <BellRing className="w-5 h-5 text-secondary shrink-0 mt-0.5" aria-hidden="true" />
+            ) : (
+              <ReceiptText className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-on-surface group-hover:text-primary transition-colors">
+                {activeTable.billRequested
+                  ? `${activeTable.name} · แจ้งจบรายการและเรียกคิดเงินแล้ว`
+                  : `${activeTable.name} · สั่งแล้ว ${tableExistingCount} รายการ`}
+              </p>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                {activeTable.billRequested
+                  ? `ยอดรวมทั้งหมด ฿${tableExistingTotal.toLocaleString('en-US')} · กรุณารอพนักงานที่โต๊ะสักครู่ครับ`
+                  : `ยอดรวมปัจจุบัน ฿${tableExistingTotal.toLocaleString('en-US')} · กดดูรายการทั้งหมดหรือจบรายการเพื่อคิดเงิน`}
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {!activeTable.billRequested && tableExistingCount > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenBillSummary}
+                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:opacity-90 whitespace-nowrap transition-opacity cursor-pointer"
+              >
+                <ReceiptText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>คิดเงิน</span>
+              </button>
+            )}
+            {activeTable.billRequested && (
+              <button
+                type="button"
+                onClick={() => setBillSummaryOpen(true)}
+                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ดูบิล &amp; QR</span>
+              </button>
+            )}
+          </div>
         </section>
       )}
 
@@ -491,11 +680,29 @@ export function OrderView({
         <div className="max-w-5xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-on-surface-variant">
-              รวม{' '}
-              <span className="font-mono font-semibold text-on-surface tabular-nums">
-                {cartSummary.qty}
-              </span>{' '}
-              รายการ
+              {cartSummary.qty > 0 ? (
+                <>
+                  ในตะกร้า{' '}
+                  <span className="font-mono font-semibold text-on-surface tabular-nums">
+                    {cartSummary.qty}
+                  </span>{' '}
+                  รายการ
+                </>
+              ) : tableExistingCount > 0 ? (
+                <>
+                  สั่งแล้ว{' '}
+                  <span className="font-mono font-semibold text-on-surface tabular-nums">
+                    {tableExistingCount}
+                  </span>{' '}
+                  รายการ
+                </>
+              ) : (
+                <>
+                  รวม{' '}
+                  <span className="font-mono font-semibold text-on-surface tabular-nums">0</span>{' '}
+                  รายการ
+                </>
+              )}
               {activeTable && (
                 <>
                   <span className="mx-1.5" aria-hidden="true">·</span>
@@ -504,20 +711,39 @@ export function OrderView({
               )}
             </p>
             <p className="font-mono text-lg font-bold text-on-surface tabular-nums leading-tight">
-              ฿{cartSummary.total.toLocaleString('en-US')}
+              ฿{(cartSummary.qty > 0 ? cartSummary.total : tableExistingTotal).toLocaleString('en-US')}
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={cartSummary.qty === 0}
-              onClick={handleSendOrder}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ChefHat className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>ส่งเข้าครัว</span>
-            </button>
+            {cartSummary.qty > 0 ? (
+              <button
+                type="button"
+                onClick={handleSendOrder}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ChefHat className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ส่งออร์เดอร์</span>
+              </button>
+            ) : tableExistingCount > 0 && !activeTable?.billRequested ? (
+              <button
+                type="button"
+                onClick={handleOpenBillSummary}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ReceiptText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>คิดเงิน</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+              >
+                <ChefHat className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ส่งออร์เดอร์</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={payableAmount <= 0}
@@ -530,6 +756,204 @@ export function OrderView({
           </div>
         </div>
       </div>
+
+      {/* End Ordering / Request Total Bill Summary Modal */}
+      <Modal
+        open={billSummaryOpen}
+        onClose={() => setBillSummaryOpen(false)}
+        title={`สรุปรายการ ${activeTable?.name ?? ''}`}
+        subtitle="รายการอาหารที่รับประทานและ QR ชำระเงินทั้งหมด"
+        maxWidthClass="max-w-md"
+        footer={
+          <div className="w-full flex flex-col gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={savingBillImage || tableExistingCount === 0}
+                onClick={() => void handleSaveBillReceiptImage()}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary hover:bg-primary-container disabled:opacity-45 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                {savingBillImage ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>{savingBillImage ? 'กำลังบันทึกรูป...' : 'บันทึกลงเครื่อง'}</span>
+              </button>
+              {!activeTable?.billRequested ? (
+                <button
+                  type="button"
+                  disabled={billSubmitting || tableExistingCount === 0}
+                  onClick={() => void handleTriggerRequestBill()}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-on-secondary hover:opacity-90 disabled:opacity-50 text-sm font-semibold transition-opacity cursor-pointer"
+                >
+                  {billSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  ) : (
+                    <BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{billSubmitting ? 'กำลังส่ง...' : 'เรียกพนักงาน'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillSummaryOpen(false);
+                    handleOpenPay();
+                  }}
+                  disabled={tableExistingTotal <= 0}
+                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low disabled:opacity-45 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>แนบสลิปโอนเงิน</span>
+                </button>
+              )}
+            </div>
+            {!activeTable?.billRequested && tableExistingTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBillSummaryOpen(false);
+                  handleOpenPay();
+                }}
+                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-primary hover:bg-surface-low text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>ชำระแล้ว? แตะเพื่อแนบสลิปโอนเงิน</span>
+              </button>
+            )}
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3.5">
+          {cartSummary.qty > 0 && (
+            <div className="rounded-lg bg-warning-container text-on-warning-container px-3.5 py-2.5 text-xs leading-relaxed">
+              คุณยังมีรายการค้างในตะกร้าอีก {cartSummary.qty} รายการ (฿{cartSummary.total.toLocaleString('en-US')})
+              ที่ยังไม่ได้กดส่งออร์เดอร์ กรุณากด “ส่งออร์เดอร์” ก่อนหากต้องการสั่งเพิ่ม
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
+              <span>รายการอาหารที่รับประทาน</span>
+              <span className="font-mono tabular-nums">{tableExistingCount} รายการ</span>
+            </div>
+            <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-0.5">
+              {activeTable && activeTable.orders.length > 0 ? (
+                activeTable.orders.map((order, idx) => (
+                  <div
+                    key={`${order.orderId ?? order.name}-${idx}`}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-low border border-outline-variant/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-on-surface">
+                        <span className="font-mono font-semibold tabular-nums mr-1.5">
+                          x{order.qty}
+                        </span>
+                        {order.name}
+                      </p>
+                      <p
+                        className={`text-xs font-semibold mt-0.5 ${
+                          order.status === 'เสิร์ฟแล้ว' ? 'text-success' : 'text-warning'
+                        }`}
+                      >
+                        {order.status}
+                        {order.note ? ` · ${order.note}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-mono text-sm font-semibold text-on-surface tabular-nums shrink-0">
+                      ฿{(order.qty * order.price).toLocaleString('en-US')}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-on-surface-variant py-6 text-center">
+                  ยังไม่มีรายการที่ส่งออร์เดอร์
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-surface-low px-4 py-3 flex items-center justify-between border border-outline-variant/70">
+            <span className="text-sm font-medium text-on-surface-variant">
+              ยอดรวมทั้งหมด ({tableExistingCount} รายการ)
+            </span>
+            <span className="font-mono text-xl font-bold text-secondary tabular-nums">
+              ฿{tableExistingTotal.toLocaleString('en-US')}
+            </span>
+          </div>
+
+          {/* Inline Payment QR Code inside End Ordering Modal */}
+          {tableExistingTotal > 0 && (
+            <div className="rounded-xl border border-outline-variant/80 bg-surface-lowest overflow-hidden flex flex-col items-center">
+              <div className="w-full bg-primary text-on-primary py-2 px-3 text-center text-xs font-semibold">
+                Thai QR Payment · {displayAccountName}
+              </div>
+              <div className="p-4 flex flex-col items-center gap-2 text-center w-full">
+                {billServerQrLoading && !billQrPayload ? (
+                  <div className="py-8 flex flex-col items-center gap-2 text-on-surface-variant">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden="true" />
+                    <p className="text-xs font-medium">กำลังสร้าง QR ชำระเงิน...</p>
+                  </div>
+                ) : billQrPayload ? (
+                  <>
+                    <div className="p-2 rounded-lg bg-surface-lowest border border-outline-variant/70">
+                      <QrCodeSvg
+                        value={billQrPayload}
+                        size={184}
+                        fgColor="#000000"
+                        margin={3}
+                        errorCorrectionLevel="M"
+                        label={`QR ชำระเงิน ${activeTable?.name ?? ''}`}
+                      />
+                    </div>
+                    <p className="text-xs text-on-surface-variant">
+                      ยอดชำระ{' '}
+                      <strong className="font-mono text-secondary tabular-nums">
+                        ฿{tableExistingTotal.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </strong>
+                      {' · '}สแกนจ่ายได้ทุกธนาคาร
+                    </p>
+                  </>
+                ) : (
+                  <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-3 flex items-start gap-2 text-xs text-left">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      QR ชำระเงินยังไม่พร้อมใช้งาน กรุณาติดต่อพนักงานเพื่อชำระเงินครับ
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!activeTable?.billRequested && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="bill-request-note" className="text-xs font-semibold text-on-surface">
+                หมายเหตุถึงพนักงาน (ไม่บังคับ)
+              </label>
+              <input
+                id="bill-request-note"
+                type="text"
+                maxLength={200}
+                value={billNote}
+                onChange={(e) => setBillNote(e.target.value)}
+                placeholder="เช่น ขอแยกบิล / จ่ายเงินสด"
+                className="rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 text-sm text-on-surface focus:border-primary"
+              />
+            </div>
+          )}
+
+          {activeTable?.billRequested && (
+            <p className="text-xs font-semibold text-success text-center bg-success-container text-on-success-container rounded-lg py-2 px-3">
+              แจ้งพนักงานมาคิดเงินแล้ว กรุณารอสักครู่ครับ
+            </p>
+          )}
+        </div>
+      </Modal>
 
       {/* PromptPay QR Payment Modal */}
       <Modal
@@ -563,10 +987,15 @@ export function OrderView({
       >
         <div className="flex flex-col items-center gap-4">
           <div className="w-full rounded-lg bg-primary text-on-primary py-2 px-4 text-center text-sm font-semibold">
-            Thai QR Payment · {promptPayConfig.accountName || 'พอใจ คาเฟ่'}
+            Thai QR Payment · {displayAccountName}
           </div>
 
-          {promptPayPayload && parsedPromptPay ? (
+          {serverQrLoading && !promptPayPayload ? (
+            <div className="w-full rounded-lg bg-surface-low border border-outline-variant/60 py-10 flex flex-col items-center justify-center gap-2 text-on-surface-variant">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden="true" />
+              <p className="text-xs font-medium">กำลังสร้าง QR ชำระเงิน...</p>
+            </div>
+          ) : promptPayPayload ? (
             <>
               <div className="p-2 rounded-xl bg-surface-lowest border border-outline-variant/80">
                 <QrCodeSvg

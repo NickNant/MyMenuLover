@@ -15,6 +15,7 @@ export interface MenuItem {
 }
 
 export interface TableOrderItem {
+  orderId?: string;
   menuId?: number;
   name: string;
   qty: number;
@@ -31,6 +32,19 @@ export interface DiningTable {
   status: 'active' | 'free';
   code: string;
   orders: TableOrderItem[];
+  billRequested?: boolean;
+  billRequestedAt?: string;
+}
+
+export interface BillRequest {
+  id: string;
+  tableId: number;
+  tableName: string;
+  totalAmount: number;
+  itemCount: number;
+  status: 'requested' | 'settled';
+  note: string;
+  createdAt: string;
 }
 
 export interface KitchenTicketItem {

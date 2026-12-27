@@ -1,16 +1,46 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Copy, Download, ExternalLink, QrCode } from 'lucide-react';
-import { DiningTable, ZoneName } from '../types';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BadgeCheck,
+  BellRing,
+  Camera,
+  Copy,
+  Download,
+  ExternalLink,
+  ImagePlus,
+  Loader2,
+  QrCode,
+  ReceiptText,
+  Trash2,
+} from 'lucide-react';
+import { DiningTable, PaymentRecord, PromptPayConfig, SlipRecord, ZoneName } from '../types';
 import { CAFE_IMAGES, ZONE_NAMES } from '../data/initialData';
-import { buildTableOrderUrl, downloadQrPng } from '../utils/promptpay';
+import {
+  buildTableOrderUrl,
+  downloadQrPng,
+  generatePromptPayPayload,
+  parsePromptPayId,
+} from '../utils/promptpay';
+import { compressImageFile, uploadPaymentSlip } from '../utils/slipUpload';
 import { FoodImage } from './FoodImage';
 import { QrCodeSvg } from './QrCodeSvg';
 import { Modal } from './Modal';
 
 interface TablesViewProps {
   tables: DiningTable[];
+  payments?: PaymentRecord[];
+  promptPayConfig?: PromptPayConfig;
   baseUrl: string;
   onToggleTableStatus: (tableId: number) => void;
+  onOpenTable?: (tableId: number) => void;
+  onCloseTableAndSettle?: (
+    tableId: number,
+    options: {
+      method: string;
+      amount: number;
+      alreadyPaid: boolean;
+      slip?: { url: string; fileName: string; record?: SlipRecord };
+    }
+  ) => void;
   onAddTable: (name: string, zone: ZoneName, seats: number) => void;
   onOpenTableForOrdering: (tableId: number) => void;
   addTableModalOpen: boolean;
@@ -20,8 +50,12 @@ interface TablesViewProps {
 
 export function TablesView({
   tables,
+  payments = [],
+  promptPayConfig,
   baseUrl,
   onToggleTableStatus,
+  onOpenTable,
+  onCloseTableAndSettle,
   onAddTable,
   onOpenTableForOrdering,
   addTableModalOpen,
@@ -49,6 +83,15 @@ export function TablesView({
   }, [activeZone]);
   const [previewTable, setPreviewTable] = useState<DiningTable | null>(null);
   const [ordersTable, setOrdersTable] = useState<DiningTable | null>(null);
+  const [settleTableId, setSettleTableId] = useState<number | null>(null);
+  const [settleMethod, setSettleMethod] = useState<'เงินสด' | 'PromptPay QR'>('PromptPay QR');
+  const [cashReceived, setCashReceived] = useState('');
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [settleSlipDataUrl, setSettleSlipDataUrl] = useState<string | null>(null);
+  const [settleSlipUploading, setSettleSlipUploading] = useState(false);
+  const [settleSlipError, setSettleSlipError] = useState<string | null>(null);
+  const settleCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const settleGalleryInputRef = useRef<HTMLInputElement | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [newName, setNewName] = useState('');
@@ -58,8 +101,133 @@ export function TablesView({
   const stats = useMemo(() => {
     const total = tables.length;
     const active = tables.filter((t) => t.status === 'active').length;
-    return { total, active, free: total - active };
+    const billing = tables.filter((t) => t.billRequested).length;
+    return { total, active, billing, free: total - active };
   }, [tables]);
+
+  const settleTable = useMemo(
+    () => (settleTableId !== null ? tables.find((t) => t.id === settleTableId) ?? null : null),
+    [tables, settleTableId]
+  );
+
+  const settleTotal = useMemo(
+    () => (settleTable ? settleTable.orders.reduce((s, o) => s + o.qty * o.price, 0) : 0),
+    [settleTable]
+  );
+
+  const settleMatchedPayment = useMemo(() => {
+    if (!settleTable || settleTotal <= 0) return null;
+    return (
+      payments.find((p) => p.table === settleTable.name && Math.round(p.amount) === Math.round(settleTotal)) ??
+      payments.find((p) => p.table === settleTable.name && Boolean(p.slipUrl)) ??
+      null
+    );
+  }, [payments, settleTable, settleTotal]);
+
+  const parsedPromptPay = useMemo(
+    () => parsePromptPayId(promptPayConfig?.promptPayId ?? ''),
+    [promptPayConfig?.promptPayId]
+  );
+
+  const settleQrPayload = useMemo(() => {
+    if (!parsedPromptPay || settleTotal <= 0) return null;
+    return generatePromptPayPayload(parsedPromptPay.digits, settleTotal);
+  }, [parsedPromptPay, settleTotal]);
+
+  const resetSettleSlipState = () => {
+    setSettleSlipDataUrl(null);
+    setSettleSlipUploading(false);
+    setSettleSlipError(null);
+  };
+
+  const openSettleModal = (table: DiningTable) => {
+    const total = table.orders.reduce((s, o) => s + o.qty * o.price, 0);
+    const hasExactPaidWithSlip =
+      total > 0 &&
+      payments.some(
+        (p) =>
+          p.table === table.name &&
+          Math.round(p.amount) === Math.round(total) &&
+          Boolean(p.slipUrl)
+      );
+    setSettleTableId(table.id);
+    setSettleMethod('PromptPay QR');
+    setCashReceived('');
+    setAlreadyPaid(hasExactPaidWithSlip);
+    resetSettleSlipState();
+  };
+
+  const handleCloseSettleModal = () => {
+    if (settleSlipUploading) return;
+    setSettleTableId(null);
+    resetSettleSlipState();
+  };
+
+  const handleSelectSettleSlip = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSettleSlipError(null);
+    try {
+      const compressed = await compressImageFile(file);
+      setSettleSlipDataUrl(compressed);
+    } catch (err) {
+      setSettleSlipError(err instanceof Error ? err.message : 'ไม่สามารถอ่านรูปภาพได้');
+    }
+  };
+
+  const handleConfirmSettle = async () => {
+    if (!settleTable || settleSlipUploading) return;
+    setSettleSlipError(null);
+
+    let slipPayload: { url: string; fileName: string; record?: SlipRecord } | undefined;
+    if (settleSlipDataUrl) {
+      setSettleSlipUploading(true);
+      try {
+        const orderRef =
+          settleTable.orders.find((o) => o.orderId)?.orderId ||
+          `BILL-${settleTable.code}-${Date.now().toString().slice(-4)}`;
+        const uploaded = await uploadPaymentSlip({
+          dataUrl: settleSlipDataUrl,
+          orderId: orderRef,
+          table: settleTable.name,
+          tableCode: settleTable.code,
+          amount: settleTotal,
+        });
+        slipPayload = {
+          url: uploaded.slip.url,
+          fileName: uploaded.slip.fileName,
+          record: {
+            fileName: uploaded.slip.fileName,
+            orderId: uploaded.slip.orderId,
+            table: uploaded.slip.table,
+            amount: uploaded.slip.amount,
+            url: uploaded.slip.url,
+            uploadedAt: uploaded.slip.uploadedAt,
+            sizeBytes: uploaded.slip.sizeBytes,
+          },
+        };
+      } catch (err) {
+        setSettleSlipUploading(false);
+        setSettleSlipError(err instanceof Error ? err.message : 'อัปโหลดรูปสลิปไม่สำเร็จ กรุณาลองอีกครั้ง');
+        return;
+      }
+      setSettleSlipUploading(false);
+    }
+
+    if (onCloseTableAndSettle) {
+      onCloseTableAndSettle(settleTable.id, {
+        method: settleMethod,
+        amount: settleTotal,
+        alreadyPaid: alreadyPaid || settleTotal <= 0,
+        slip: slipPayload,
+      });
+    } else {
+      onToggleTableStatus(settleTable.id);
+    }
+    setSettleTableId(null);
+    resetSettleSlipState();
+  };
 
   const filteredTables = useMemo(
     () => (activeZone === 'ทั้งหมด' ? tables : tables.filter((t) => t.zone === activeZone)),
@@ -139,6 +307,11 @@ export function TablesView({
                 <p className="font-mono text-lg font-bold text-success tabular-nums mt-0.5">
                   {stats.active} โต๊ะ
                 </p>
+                {stats.billing > 0 && (
+                  <p className="text-[11px] font-semibold text-secondary mt-0.5">
+                    รอเช็คบิล {stats.billing} โต๊ะ
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-xs text-on-surface-variant">โต๊ะว่าง</p>
@@ -219,37 +392,99 @@ export function TablesView({
                       </p>
                     </div>
                     <span
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? 'bg-warning-container text-on-warning-container'
-                          : 'bg-success-container text-on-success-container'
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                        table.billRequested
+                          ? 'bg-secondary text-on-secondary'
+                          : isActive
+                            ? 'bg-warning-container text-on-warning-container'
+                            : 'bg-success-container text-on-success-container'
                       }`}
                     >
-                      {isActive ? 'กำลังใช้งาน' : 'โต๊ะว่าง'}
+                      {table.billRequested && <BellRing className="w-3 h-3" aria-hidden="true" />}
+                      {table.billRequested ? 'รอเช็คบิล' : isActive ? 'กำลังใช้งาน' : 'โต๊ะว่าง'}
                     </span>
                   </header>
 
-                  <div className="mt-4 flex flex-col items-center gap-2 p-3 rounded-lg bg-surface-low">
-                    <QrCodeSvg
-                      value={buildTableOrderUrl(baseUrl, table.code)}
-                      size={128}
-                      fgColor="#000000"
-                      margin={3}
-                      label={`QR ${table.name}`}
-                    />
-                    <span className="font-mono text-xs font-semibold text-on-surface-variant tabular-nums">
-                      {table.code}
-                    </span>
-                  </div>
+                  {isActive ? (
+                    <div className="mt-4 rounded-lg bg-surface-low border border-outline-variant/70 p-3 flex flex-col gap-2 min-h-[178px]">
+                      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-outline-variant/60">
+                        <span className="text-xs font-semibold text-primary">
+                          รายการอาหารที่สั่ง
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-on-surface-variant tabular-nums">
+                          {table.code}
+                        </span>
+                      </div>
+
+                      {orderCount > 0 ? (
+                        <ul className="flex flex-col gap-1.5 max-h-[156px] overflow-y-auto pr-0.5">
+                          {table.orders.map((order, idx) => (
+                            <li
+                              key={`${order.orderId ?? order.name}-${idx}`}
+                              className="flex items-start justify-between gap-2 text-xs py-1 border-b border-outline-variant/40 last:border-b-0 last:pb-0"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="font-medium text-on-surface leading-snug break-words">
+                                  <span className="font-mono font-semibold text-primary tabular-nums mr-1">
+                                    x{order.qty}
+                                  </span>
+                                  {order.name}
+                                </p>
+                                <p
+                                  className={`text-[11px] font-semibold mt-0.5 ${
+                                    order.status === 'เสิร์ฟแล้ว' ? 'text-success' : 'text-warning'
+                                  }`}
+                                >
+                                  {order.status}
+                                  {order.note ? ` · ${order.note}` : ''}
+                                </p>
+                              </div>
+                              <span className="font-mono font-semibold text-on-surface tabular-nums shrink-0">
+                                ฿{(order.qty * order.price).toLocaleString('en-US')}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className="flex-1 flex flex-col items-center justify-center text-center py-6 gap-1">
+                          <span className="text-xs font-semibold text-on-surface-variant">
+                            เปิดโต๊ะแล้ว · รอออเดอร์แรก
+                          </span>
+                          <span className="text-[11px] text-on-surface-variant/80">
+                            เมื่อลูกค้าสั่งอาหาร รายการจะแสดงที่นี่ทันที
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex flex-col items-center gap-2 p-3 rounded-lg bg-surface-low min-h-[178px] justify-center">
+                      <QrCodeSvg
+                        value={buildTableOrderUrl(baseUrl, table.code)}
+                        size={128}
+                        fgColor="#000000"
+                        margin={3}
+                        label={`QR ${table.name}`}
+                      />
+                      <span className="font-mono text-xs font-semibold text-on-surface-variant tabular-nums">
+                        {table.code}
+                      </span>
+                    </div>
+                  )}
 
                   {isActive && orderCount > 0 ? (
                     <button
                       type="button"
                       onClick={() => setOrdersTable(table)}
-                      className="mt-3 w-full rounded-lg bg-surface-low border border-outline-variant/75 px-3 py-2.5 flex items-center justify-between hover:bg-surface-container transition-colors cursor-pointer"
+                      className={`mt-3 w-full rounded-lg border px-3 py-2.5 flex items-center justify-between transition-colors cursor-pointer ${
+                        table.billRequested
+                          ? 'bg-secondary/10 border-secondary/35 hover:bg-secondary/15'
+                          : 'bg-surface-low border-outline-variant/75 hover:bg-surface-container'
+                      }`}
                     >
-                      <span className="text-xs font-semibold text-primary">
-                        กำลังทาน {orderCount} รายการ
+                      <span className={`text-xs font-semibold ${table.billRequested ? 'text-secondary' : 'text-primary'}`}>
+                        {table.billRequested
+                          ? `รอเช็คบิล · ${orderCount} รายการ`
+                          : `รวม ${orderCount} รายการ`}
                       </span>
                       <span className="font-mono text-sm font-semibold text-secondary tabular-nums">
                         ฿{orderTotal.toLocaleString('en-US')}
@@ -258,7 +493,7 @@ export function TablesView({
                   ) : (
                     <div className="mt-3 w-full rounded-lg bg-surface-low px-3 py-2.5 text-center">
                       <span className="text-xs font-semibold text-on-surface-variant">
-                        {isActive ? 'เปิดโต๊ะแล้ว · รอออเดอร์แรก' : 'ยังไม่มีออเดอร์'}
+                        {isActive ? 'ยอดรวมปัจจุบัน ฿0' : 'ยังไม่มีออเดอร์'}
                       </span>
                     </div>
                   )}
@@ -277,13 +512,28 @@ export function TablesView({
                     <span>ดูป้าย QR</span>
                   </button>
                   {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleTableStatus(table.id)}
-                      className="min-h-[38px] py-2 px-3.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {isActive ? 'เคลียร์โต๊ะ' : 'เปิดโต๊ะ'}
-                    </button>
+                    isActive ? (
+                      <button
+                        type="button"
+                        onClick={() => openSettleModal(table)}
+                        className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-lg text-sm font-semibold transition-opacity whitespace-nowrap cursor-pointer ${
+                          table.billRequested
+                            ? 'bg-secondary text-on-secondary hover:opacity-90'
+                            : 'bg-primary text-on-primary hover:bg-primary-container'
+                        }`}
+                      >
+                        <ReceiptText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>ปิดโต๊ะ</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => (onOpenTable ? onOpenTable(table.id) : onToggleTableStatus(table.id))}
+                        className="min-h-[38px] py-2 px-3.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        เปิดโต๊ะ
+                      </button>
+                    )
                   )}
                 </footer>
               </article>
@@ -517,6 +767,308 @@ export function TablesView({
                 ฿{ordersTableTotal.toLocaleString('en-US')}
               </span>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Close Table & Settle Bill Modal */}
+      <Modal
+        open={settleTable !== null}
+        onClose={handleCloseSettleModal}
+        title={settleTable ? `ปิดโต๊ะและคิดเงิน · ${settleTable.name}` : ''}
+        subtitle={
+          settleTable
+            ? `${settleTable.zone}${settleTable.billRequested ? ' · ลูกค้าแจ้งขอเช็คบิลแล้ว' : ''}`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          settleTable && (
+            <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={settleSlipUploading}
+                onClick={() => {
+                  const id = settleTable.id;
+                  handleCloseSettleModal();
+                  onOpenTableForOrdering(id);
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low disabled:opacity-50 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                สั่งอาหารเพิ่ม
+              </button>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={settleSlipUploading}
+                  onClick={handleCloseSettleModal}
+                  className="min-h-[40px] px-4 py-2 rounded-lg border border-outline-variant text-on-surface text-sm font-semibold hover:bg-surface-container disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  disabled={settleSlipUploading}
+                  onClick={() => void handleConfirmSettle()}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary text-sm font-semibold hover:bg-primary-container disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {settleSlipUploading && (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {settleSlipUploading
+                      ? 'กำลังบันทึกสลิป...'
+                      : 'ปิดโต๊ะ'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )
+        }
+      >
+        {settleTable && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
+                <span>รายการอาหารทั้งหมดที่ทาน</span>
+                <span className="font-mono tabular-nums">
+                  {settleTable.orders.reduce((s, o) => s + o.qty, 0)} รายการ
+                </span>
+              </div>
+              <div className="flex flex-col gap-2 max-h-52 overflow-y-auto pr-0.5">
+                {settleTable.orders.length === 0 ? (
+                  <p className="text-sm text-on-surface-variant py-6 text-center rounded-lg bg-surface-low border border-outline-variant/60">
+                    โต๊ะนี้ยังไม่มียอดสั่งอาหาร สามารถกดปิดโต๊ะคืนสถานะว่างได้ทันที
+                  </p>
+                ) : (
+                  settleTable.orders.map((order, idx) => (
+                    <div
+                      key={`${order.orderId ?? order.name}-${idx}`}
+                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-low border border-outline-variant/60"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-on-surface">
+                          <span className="font-mono font-semibold tabular-nums mr-1.5">
+                            x{order.qty}
+                          </span>
+                          {order.name}
+                        </p>
+                        <p
+                          className={`text-xs font-semibold mt-0.5 ${
+                            order.status === 'เสิร์ฟแล้ว' ? 'text-success' : 'text-warning'
+                          }`}
+                        >
+                          {order.status}
+                          {order.note ? ` · ${order.note}` : ''}
+                        </p>
+                      </div>
+                      <span className="font-mono text-sm font-semibold text-on-surface tabular-nums shrink-0">
+                        ฿{(order.qty * order.price).toLocaleString('en-US')}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-surface-low px-4 py-3 flex items-center justify-between border border-outline-variant/70">
+              <span className="text-sm font-medium text-on-surface-variant">ยอดเงินทั้งหมด</span>
+              <span className="font-mono text-2xl font-bold text-secondary tabular-nums">
+                ฿{settleTotal.toLocaleString('en-US')}
+              </span>
+            </div>
+
+            {settleMatchedPayment && (
+              <div className="rounded-lg bg-success-container text-on-success-container px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <span>
+                  พบรายการชำระเงินของ{settleTable.name}:{' '}
+                  <strong className="font-mono">
+                    ฿{settleMatchedPayment.amount.toLocaleString('en-US')}
+                  </strong>{' '}
+                  ({settleMatchedPayment.method})
+                </span>
+                {settleMatchedPayment.slipUrl && (
+                  <a
+                    href={settleMatchedPayment.slipUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline underline-offset-2 shrink-0"
+                  >
+                    ดูสลิป
+                  </a>
+                )}
+              </div>
+            )}
+
+            {settleTotal > 0 && (
+              <div className="flex flex-col gap-3">
+                {/* Payment Method Switch */}
+                <div className="grid grid-cols-2 gap-2">
+                  {(['PromptPay QR', 'เงินสด'] as const).map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setSettleMethod(method)}
+                      className={`min-h-[40px] rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+                        settleMethod === method
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface-lowest text-on-surface border-outline-variant hover:bg-surface-low'
+                      }`}
+                    >
+                      {method}
+                    </button>
+                  ))}
+                </div>
+
+                {settleMethod === 'PromptPay QR' ? (
+                  <div className="rounded-xl bg-surface-low border border-outline-variant/70 p-4 flex flex-col items-center gap-2 text-center">
+                    <p className="text-xs font-semibold text-primary">QR Code ชำระเงิน PromptPay</p>
+                    {settleQrPayload ? (
+                      <>
+                        <div className="p-2 rounded-lg bg-surface-lowest border border-outline-variant/70">
+                          <QrCodeSvg
+                            value={settleQrPayload}
+                            size={176}
+                            fgColor="#000000"
+                            margin={3}
+                            errorCorrectionLevel="M"
+                            label={`QR ชำระเงิน ${settleTable.name}`}
+                          />
+                        </div>
+                        <p className="text-xs text-on-surface-variant">
+                          ยอดชำระ{' '}
+                          <strong className="font-mono text-secondary tabular-nums">
+                            ฿{settleTotal.toLocaleString('en-US')}
+                          </strong>{' '}
+                          · {promptPayConfig?.accountName || 'พอใจ คาเฟ่'}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-warning font-medium text-center py-3">
+                        ยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ในหน้าแอดมิน
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-surface-low border border-outline-variant/65 p-3 flex flex-col gap-2">
+                    <label
+                      htmlFor="cash-received-input"
+                      className="text-xs font-semibold text-on-surface"
+                    >
+                      รับเงินสดมา (บาท)
+                    </label>
+                    <input
+                      id="cash-received-input"
+                      type="number"
+                      min={0}
+                      value={cashReceived}
+                      onChange={(e) => setCashReceived(e.target.value)}
+                      placeholder={String(settleTotal)}
+                      className="rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface tabular-nums focus:border-primary"
+                    />
+                    {cashReceived !== '' && (
+                      <div className="flex items-center justify-between text-xs pt-1">
+                        <span className="text-on-surface-variant">เงินทอน</span>
+                        <span
+                          className={`font-mono font-bold tabular-nums ${
+                            Number(cashReceived) >= settleTotal ? 'text-success' : 'text-error'
+                          }`}
+                        >
+                          {Number(cashReceived) >= settleTotal
+                            ? `฿${(Number(cashReceived) - settleTotal).toLocaleString('en-US')}`
+                            : `ขาดอีก ฿${(settleTotal - Number(cashReceived)).toLocaleString('en-US')}`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Slip Photo Capture Section */}
+                <div className="pt-3 border-t border-outline-variant/60 flex flex-col gap-2.5">
+                  <p className="text-xs font-semibold text-on-surface">
+                    ถ่ายรูปสลิปที่ชำระเงิน
+                  </p>
+                  <input
+                    ref={settleCameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleSelectSettleSlip}
+                    className="sr-only"
+                  />
+                  <input
+                    ref={settleGalleryInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleSelectSettleSlip}
+                    className="sr-only"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={settleSlipUploading}
+                      onClick={() => settleCameraInputRef.current?.click()}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-high disabled:opacity-50 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>ถ่ายรูปสลิป</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={settleSlipUploading}
+                      onClick={() => settleGalleryInputRef.current?.click()}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low disabled:opacity-50 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>เลือกรูป</span>
+                    </button>
+                  </div>
+
+                  {settleSlipDataUrl && (
+                    <div className="rounded-lg border border-outline-variant/80 bg-surface-low p-2.5 flex items-center gap-3">
+                      <img
+                        src={settleSlipDataUrl}
+                        alt="ตัวอย่างรูปสลิปที่ชำระเงิน"
+                        className="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-on-surface">
+                          พร้อมบันทึกสลิปเมื่อกดปิดโต๊ะ
+                        </p>
+                        <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">
+                          ระบบจะแนบสลิปคู่กับยอดชำระของ{settleTable.name}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={settleSlipUploading}
+                        aria-label="ลบรูปสลิป"
+                        onClick={() => setSettleSlipDataUrl(null)}
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-error hover:bg-error-container/50 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+
+                  {settleSlipError && (
+                    <p className="text-xs text-error font-medium">{settleSlipError}</p>
+                  )}
+                </div>
+
+                {settleMatchedPayment && (
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={alreadyPaid}
+                      onChange={(e) => setAlreadyPaid(e.target.checked)}
+                      className="w-4 h-4 rounded accent-primary cursor-pointer"
+                    />
+                    <span>บันทึกยอดนี้ไว้แล้ว (ไม่บันทึกยอดขายซ้ำ)</span>
+                  </label>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>
