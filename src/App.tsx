@@ -1943,7 +1943,16 @@ export default function App() {
       setTopDishCount(0);
       setCategorySales(zeroCategorySales);
       setKitchenOrders([]);
-      setTables((prev) => prev.map((t) => ({ ...t, status: 'free', orders: [] })));
+      setBillRequests([]);
+      setTables((prev) =>
+        prev.map((t) => ({
+          ...t,
+          status: 'free',
+          orders: [],
+          billRequested: false,
+          billRequestedAt: '',
+        }))
+      );
       setCart({});
       setCartResetKey((k) => k + 1);
       setBusinessDate(nextDate);
