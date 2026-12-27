@@ -641,9 +641,9 @@ async function startServer(): Promise<void> {
   });
 
   // Public endpoint returning EMVCo Thai QR Payment payload for guest mobile customers
-  app.post('/api/payment-qr', (req, res) => {
-    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    const rawAmount = Number(body.amount ?? 0);
+  const handlePaymentQrRequest = (rawInput: unknown, res: express.Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const rawAmount = Number(rawInput ?? 0);
     if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 10000000) {
       res.status(400).json({ error: 'Invalid amount' });
       return;
@@ -665,6 +665,15 @@ async function startServer(): Promise<void> {
       accountName: cfg.accountName,
       payload,
     });
+  };
+
+  app.get('/api/payment-qr', (req, res) => {
+    handlePaymentQrRequest(req.query.amount, res);
+  });
+
+  app.post('/api/payment-qr', (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    handlePaymentQrRequest(body.amount, res);
   });
 
   // Mobile admin reads latest authoritative snapshot (accepts HMAC mobile-admin token OR verified Google Admin token)

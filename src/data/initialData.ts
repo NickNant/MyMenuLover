@@ -564,11 +564,31 @@ export const INITIAL_MENU: MenuItem[] = [
     img: '/src/assets/images/dish_yum_moo_yor_1798297022977.jpg',
     available: true,
   },
+  // Espresso (hot & iced)
+  {
+    id: 61,
+    name: 'เอสเปรสโซ่ร้อน',
+    category: 'เครื่องดื่ม',
+    desc: 'ช็อตกาแฟคั่วกลางสกัดเข้มข้น ครีมาสีทองหอมกรุ่น ดื่มร้อนปลุกความสดชื่น',
+    price: 55,
+    img: '/src/assets/images/espresso_hot_1798332312053.jpg',
+    available: true,
+  },
+  {
+    id: 62,
+    name: 'เอสเปรสโซ่เย็น',
+    category: 'เครื่องดื่ม',
+    desc: 'เอสเปรสโซ่เย็นสไตล์ไทย หอมเข้มข้นผสานนมสดรสหวานมันกำลังดี',
+    price: 65,
+    img: '/src/assets/images/espresso_iced_1798332312479.jpg',
+    available: true,
+  },
 ];
 
 function isCoffeeDrink(item: MenuItem): boolean {
   if (item.category !== 'เครื่องดื่ม') return false;
   if (item.id >= 18 && item.id <= 22) return true;
+  if (item.id === 61 || item.id === 62) return true;
   const n = item.name;
   if (n.includes('มัทฉะ')) return false;
   return /อเมริกาโน่|คาปูชิโน่|มอคค่า|มัคคิอาโต้|เอสเปรสโซ|กาแฟ|ลาเต้/.test(n);

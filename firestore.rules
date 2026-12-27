@@ -190,10 +190,11 @@ service cloud.firestore {
 
     function isValidPublicStoreSettings(data) {
       return data.keys().hasAll(['accountName', 'baseUrl', 'promptPayConfigured', 'updatedAt']) &&
-        data.keys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'dayResetToken', 'businessDate', 'updatedAt']) &&
+        data.keys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'promptPayQrTemplate', 'dayResetToken', 'businessDate', 'updatedAt']) &&
         isValidShortString(data.accountName, 1, 80) &&
         isValidShortString(data.baseUrl, 0, 300) &&
         data.promptPayConfigured is bool &&
+        (!('promptPayQrTemplate' in data) || (isValidShortString(data.promptPayQrTemplate, 0, 120) && data.promptPayQrTemplate.matches('^(|00020101021[12]29[0-9A-Za-z]{20,80}6304[0-9A-Fa-f]{4})$'))) &&
         (!('dayResetToken' in data) || (isValidShortString(data.dayResetToken, 0, 64) && data.dayResetToken.matches('^[a-zA-Z0-9_\\-]*$'))) &&
         (!('businessDate' in data) || (isValidShortString(data.businessDate, 0, 16) && data.businessDate.matches('^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$'))) &&
         data.updatedAt is timestamp;
@@ -395,7 +396,7 @@ service cloud.firestore {
         isAdmin();
       allow update: if isValidPublicStoreSettings(incoming()) && isVerifiedUser() &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'dayResetToken', 'businessDate', 'updatedAt']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accountName', 'baseUrl', 'promptPayConfigured', 'promptPayQrTemplate', 'dayResetToken', 'businessDate', 'updatedAt']) &&
         isAdmin();
       allow delete: if false;
     }

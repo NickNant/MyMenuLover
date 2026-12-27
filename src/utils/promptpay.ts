@@ -102,6 +102,34 @@ export function generatePromptPayPayload(rawId: string, amount?: number): string
   return payload + crc;
 }
 
+const VALID_PROMPTPAY_TEMPLATE_REGEX =
+  /^00020101021[12]29[0-9A-Za-z]{20,80}6304[0-9A-Fa-f]{4}$/;
+
+/**
+ * Converts a static EMVCo Thai QR Payment template into an amount-locked dynamic QR payload.
+ */
+export function withAmountPromptPayPayload(
+  templatePayload: string | undefined | null,
+  amount?: number
+): string | null {
+  if (!templatePayload) return null;
+  const clean = templatePayload.trim();
+  if (!VALID_PROMPTPAY_TEMPLATE_REGEX.test(clean)) return null;
+
+  // Strip trailing CRC tag (6304 + 4 hex digits) and any existing Tag 54 amount tag
+  const withoutCrc = clean.slice(0, -8);
+  const baseBody = withoutCrc.replace(/54\d{2}[0-9.]+(?=$)/, '');
+  const hasAmount = typeof amount === 'number' && Number.isFinite(amount) && amount > 0;
+  const modeNormalized = baseBody.replace(
+    /^00020101021[12]/,
+    `0002010102${hasAmount ? '12' : '11'}`
+  );
+  const withAmount = hasAmount
+    ? `${modeNormalized}${tlv('54', amount.toFixed(2))}6304`
+    : `${modeNormalized}6304`;
+  return withAmount + crc16CcittFalse(withAmount);
+}
+
 export function normalizeBaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
   if (!trimmed) {
@@ -126,15 +154,35 @@ export interface ServerPaymentQrResponse {
 }
 
 export async function fetchPaymentQrPayload(amount: number): Promise<ServerPaymentQrResponse> {
-  const res = await fetch('/api/payment-qr', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ amount }),
-  });
-  if (!res.ok) {
-    throw new Error('ไม่สามารถสร้าง QR ชำระเงินได้');
+  const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+  const parseJsonResponse = async (res: Response): Promise<ServerPaymentQrResponse> => {
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error('ไม่สามารถสร้าง QR ชำระเงินได้');
+    }
+    return (await res.json()) as ServerPaymentQrResponse;
+  };
+
+  try {
+    const res = await fetch('/api/payment-qr', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: safeAmount }),
+    });
+    return await parseJsonResponse(res);
+  } catch {
+    const fallbackRes = await fetch(
+      `/api/payment-qr?amount=${encodeURIComponent(String(safeAmount))}`,
+      {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }
+    );
+    return await parseJsonResponse(fallbackRes);
   }
-  return (await res.json()) as ServerPaymentQrResponse;
 }
 
 interface DownloadQrOptions {

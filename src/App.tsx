@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, Plus, QrCode, UtensilsCrossed } from 'lucide-react';
+import { BellOff, BellRing, Lock, Plus, QrCode, UtensilsCrossed } from 'lucide-react';
 import {
   AppScreen,
   BillRequest,
@@ -72,6 +72,7 @@ import {
   seedInitialDataToFirestore,
   settleBillRequestInDb,
   syncMissingMenuItemsInDb,
+  syncPublicPromptPayQrTemplateInDb,
   updateKitchenOrderInDb,
   updateMenuAvailabilityInDb,
   updateMenuItemInDb,
@@ -80,6 +81,7 @@ import {
   updateTableInDb,
 } from './services/firestoreService';
 import { getMonthKeyFromDate, getTodayDateKey } from './utils/dateUtils';
+import { generatePromptPayPayload } from './utils/promptpay';
 import { deleteSavedSlip, fetchSavedSlips } from './utils/slipUpload';
 import {
   fetchMobileAdminSnapshot,
@@ -232,14 +234,14 @@ function loadInitialState(): PersistedState {
     });
     let migratedMenu = migratedMenuBase;
     try {
-      const hasAddedV3 = window.localStorage.getItem('porjai_menu_v3_added') === '1';
-      if (!hasAddedV3) {
+      const hasAddedV4 = window.localStorage.getItem('porjai_menu_v4_added') === '1';
+      if (!hasAddedV4) {
         const existingIds = new Set(migratedMenuBase.map((m) => m.id));
         const newDefaults = defaults.menuItems.filter((d) => d.id >= 18 && !existingIds.has(d.id));
         if (newDefaults.length > 0) {
           migratedMenu = [...migratedMenuBase, ...newDefaults].sort((a, b) => a.id - b.id);
         }
-        window.localStorage.setItem('porjai_menu_v3_added', '1');
+        window.localStorage.setItem('porjai_menu_v4_added', '1');
       }
     } catch {
       // Ignore storage errors
@@ -386,10 +388,11 @@ export default function App() {
     };
   }, []);
 
-  // Ring continuously while on Kitchen screen until someone clicks Stop
+  // Ring continuously on any Admin/Staff screen (including Kitchen, QR Tables, Admin) until someone clicks Stop
   useEffect(() => {
     let cancelled = false;
-    if (effectiveScreen === 'kitchen' && alarmActive && soundEnabled) {
+    const isStaffActive = !isCustomerQrView && (isAdmin || isMobilePasswordAdmin);
+    if ((effectiveScreen === 'kitchen' || isStaffActive) && alarmActive && soundEnabled) {
       void unlockKitchenAudio().then(() => {
         if (!cancelled) {
           startKitchenAlarmLoop();
@@ -402,7 +405,7 @@ export default function App() {
       cancelled = true;
       stopKitchenAlarmLoop();
     };
-  }, [effectiveScreen, alarmActive, soundEnabled]);
+  }, [effectiveScreen, alarmActive, soundEnabled, isCustomerQrView, isAdmin, isMobilePasswordAdmin]);
 
   const handleStopAlarm = () => {
     stopKitchenAlarmLoop();
@@ -451,6 +454,14 @@ export default function App() {
   useEffect(() => {
     isAdminRef.current = isAdmin;
   }, [isAdmin]);
+  const isMobileAdminRef = useRef(isMobilePasswordAdmin);
+  useEffect(() => {
+    isMobileAdminRef.current = isMobilePasswordAdmin;
+  }, [isMobilePasswordAdmin]);
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
   const [billRequests, setBillRequests] = useState<BillRequest[]>([]);
 
   const navigateToScreen = (nextScreen: AppScreen) => {
@@ -562,17 +573,22 @@ export default function App() {
             .sort((a, b) => a.id - b.id);
           setTables(dbTables);
 
-          // On guest/customer devices, clear any stale cached kitchen tickets, bill requests, or saved carts for closed (free) tables
-          if (!isAdminRef.current) {
+          // On guest/customer devices (never on Admin or Mobile Password Admin), clear stale cached tickets for closed (free) tables
+          // Preserve freshly submitted local tickets (< 20s old) while waiting for Admin to flip the table to active
+          if (!isAdminRef.current && !isMobileAdminRef.current) {
             const freeTableIds = new Set(
               dbTables.filter((t) => t.status === 'free').map((t) => t.id)
             );
             if (freeTableIds.size > 0) {
-              setKitchenOrders((prev) =>
-                prev.some((o) => freeTableIds.has(o.tableId))
-                  ? prev.filter((o) => !freeTableIds.has(o.tableId))
-                  : prev
-              );
+              const nowMs = Date.now();
+              setKitchenOrders((prev) => {
+                const kept = prev.filter((o) => {
+                  if (!freeTableIds.has(o.tableId)) return true;
+                  const ageMs = o.createdAt ? nowMs - Date.parse(o.createdAt) : Infinity;
+                  return Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 20000;
+                });
+                return kept.length === prev.length ? prev : kept;
+              });
               setBillRequests((prev) =>
                 prev.some((r) => freeTableIds.has(r.tableId))
                   ? prev.filter((r) => !freeTableIds.has(r.tableId))
@@ -636,6 +652,10 @@ export default function App() {
               typeof data.baseUrl === 'string' && data.baseUrl.trim()
                 ? data.baseUrl
                 : prev.baseUrl,
+            promptPayQrTemplate:
+              typeof data.promptPayQrTemplate === 'string'
+                ? data.promptPayQrTemplate
+                : prev.promptPayQrTemplate,
             ...(nextResetToken ? { dayResetToken: nextResetToken } : {}),
             ...(nextBizDate ? { businessDate: nextBizDate } : {}),
           }));
@@ -700,6 +720,11 @@ export default function App() {
                   return Array.from(merged);
                 });
                 setAlarmActive(true);
+                if (soundEnabledRef.current) {
+                  void unlockKitchenAudio().then(() => {
+                    startKitchenAlarmLoop();
+                  });
+                }
               }
             }
             seenOrderIdsRef.current = new Set(incomingOrders.map((o) => o.id));
@@ -936,7 +961,7 @@ export default function App() {
         .catch(() => {
           // Non-blocking sync
         });
-    }, 1000);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [
     authReady,
@@ -957,7 +982,8 @@ export default function App() {
     businessDate,
   ]);
 
-  // Verified Google Admin syncs PromptPay ID to server so unauthenticated mobile customers can render payment QR
+  // Verified Google Admin syncs PromptPay ID to server and public QR template to Firestore so guest mobile QR always renders
+  const lastSyncedQrTemplateRef = useRef<string | null>(null);
   useEffect(() => {
     if (!authReady || !isAdmin || !user) return;
     let cancelled = false;
@@ -973,10 +999,33 @@ export default function App() {
       .catch(() => {
         // Non-blocking fallback
       });
+
+    const cleanedId = promptPayConfig.promptPayId.replace(/\D/g, '');
+    const expectedTemplate = cleanedId ? generatePromptPayPayload(cleanedId) || '' : '';
+    const currentTemplate = promptPayConfig.promptPayQrTemplate ?? '';
+    if (
+      isDbSeeded &&
+      expectedTemplate &&
+      currentTemplate !== expectedTemplate &&
+      lastSyncedQrTemplateRef.current !== expectedTemplate
+    ) {
+      lastSyncedQrTemplateRef.current = expectedTemplate;
+      void syncPublicPromptPayQrTemplateInDb(cleanedId).catch(() => {
+        lastSyncedQrTemplateRef.current = null;
+      });
+    }
     return () => {
       cancelled = true;
     };
-  }, [authReady, isAdmin, user, promptPayConfig.promptPayId, promptPayConfig.accountName]);
+  }, [
+    authReady,
+    isAdmin,
+    user,
+    isDbSeeded,
+    promptPayConfig.promptPayId,
+    promptPayConfig.accountName,
+    promptPayConfig.promptPayQrTemplate,
+  ]);
 
   // Refresh live synced snapshot while viewing in password-unlocked mobile admin mode
   const refreshMobileAdminSnapshot = useCallback(async () => {
@@ -988,7 +1037,31 @@ export default function App() {
       if (snap.syncedAt) {
         if (snap.menuItems.length > 0) setMenuItems(snap.menuItems);
         if (snap.tables.length > 0) setTables(snap.tables);
-        setKitchenOrders(snap.kitchenOrders);
+
+        // Detect brand-new incoming cooking orders on Mobile Password Admin and trigger alarm
+        const incomingOrders = snap.kitchenOrders ?? [];
+        if (seenOrderIdsRef.current !== null) {
+          const newCooking = incomingOrders.filter(
+            (o) => o.status === 'cooking' && !seenOrderIdsRef.current!.has(o.id)
+          );
+          if (newCooking.length > 0) {
+            const newest = newCooking[0];
+            setToast(`ออเดอร์ใหม่ #${newest.id} · ${newest.table}`);
+            setAlarmOrderIds((prev) => {
+              const merged = new Set([...newCooking.map((o) => o.id), ...prev]);
+              return Array.from(merged);
+            });
+            setAlarmActive(true);
+            if (soundEnabledRef.current) {
+              void unlockKitchenAudio().then(() => {
+                startKitchenAlarmLoop();
+              });
+            }
+          }
+        }
+        seenOrderIdsRef.current = new Set(incomingOrders.map((o) => o.id));
+        setKitchenOrders(incomingOrders);
+
         setPayments(snap.payments);
         if (snap.categorySales.length > 0) setCategorySales(snap.categorySales);
         setDailyRevenue(snap.dailyRevenue);
@@ -1020,7 +1093,7 @@ export default function App() {
     void refreshMobileAdminSnapshot();
     const interval = window.setInterval(() => {
       void refreshMobileAdminSnapshot();
-    }, 5000);
+    }, 2000);
     return () => window.clearInterval(interval);
   }, [isMobilePasswordAdmin, refreshMobileAdminSnapshot]);
 
@@ -1983,6 +2056,12 @@ export default function App() {
             accountName: promptPayConfig.accountName,
             baseUrl: promptPayConfig.baseUrl,
             promptPayConfigured: promptPayConfig.promptPayId.trim().length > 0,
+            promptPayQrTemplate:
+              promptPayConfig.promptPayId.trim().length > 0
+                ? generatePromptPayPayload(promptPayConfig.promptPayId) ||
+                  promptPayConfig.promptPayQrTemplate ||
+                  ''
+                : promptPayConfig.promptPayQrTemplate || '',
           },
           dayResetToken: newResetToken,
           nextBusinessDate: nextDate,
@@ -2204,6 +2283,42 @@ export default function App() {
             );
           })}
         </nav>
+      )}
+
+      {/* Global incoming order alert bar for staff when viewing non-kitchen tabs */}
+      {alarmActive && !isCustomerQrView && (isAdmin || isMobilePasswordAdmin) && effectiveScreen !== 'kitchen' && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="sticky top-14 md:top-16 z-20 bg-secondary text-on-secondary px-4 py-2.5 shadow-md"
+        >
+          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <BellRing className="w-4 h-4 animate-bounce shrink-0" aria-hidden="true" />
+              <p className="text-xs sm:text-sm font-bold truncate">
+                มีออร์เดอร์ใหม่เข้าครัว!
+                {alarmOrderIds.length > 0 ? ` (${alarmOrderIds.map((id) => `#${id}`).join(', ')})` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigateToScreen('kitchen')}
+                className="min-h-[34px] px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                ไปห้องครัว
+              </button>
+              <button
+                type="button"
+                onClick={handleStopAlarm}
+                className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-surface-lowest text-secondary hover:bg-surface-low text-xs font-bold whitespace-nowrap cursor-pointer"
+              >
+                <BellOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>หยุดเสียง</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Main Content */}

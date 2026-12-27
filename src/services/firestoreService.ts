@@ -45,6 +45,7 @@ import {
   SupplyOrderStatus,
 } from '../types';
 import { getTodayDateKey, getMonthKeyFromDate } from '../utils/dateUtils';
+import { generatePromptPayPayload } from '../utils/promptpay';
 
 export interface StoreStatsDoc {
   dailyRevenue: number;
@@ -412,6 +413,10 @@ export async function fetchPublicCatalog(): Promise<{
     ? {
         accountName: String(pubSnap.data().accountName ?? 'พอใจ คาเฟ่'),
         baseUrl: String(pubSnap.data().baseUrl ?? ''),
+        promptPayQrTemplate:
+          typeof pubSnap.data().promptPayQrTemplate === 'string'
+            ? String(pubSnap.data().promptPayQrTemplate)
+            : '',
       }
     : null;
 
@@ -762,6 +767,7 @@ export async function saveStoreSettingsInDb(
   const safePp = VALID_PROMPTPAY_REGEX.test(cleanedPp) ? cleanedPp : '';
   const safeName = clampStr(config.accountName, 80) || 'พอใจ คาเฟ่';
   const safeBaseUrl = clampStr(config.baseUrl, 300);
+  const qrTemplate = safePp ? generatePromptPayPayload(safePp) || '' : '';
 
   try {
     const batch = writeBatch(db);
@@ -782,6 +788,7 @@ export async function saveStoreSettingsInDb(
         accountName: safeName,
         baseUrl: safeBaseUrl,
         promptPayConfigured: safePp.length > 0,
+        promptPayQrTemplate: qrTemplate,
         ...(config.dayResetToken ? { dayResetToken: sanitizeId(config.dayResetToken, '') } : {}),
         ...(config.businessDate && /^\d{4}-\d{2}-\d{2}$/.test(config.businessDate)
           ? { businessDate: config.businessDate }
@@ -793,6 +800,23 @@ export async function saveStoreSettingsInDb(
     await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'settings/store');
+  }
+}
+
+export async function syncPublicPromptPayQrTemplateInDb(
+  promptPayId: string
+): Promise<void> {
+  const cleanedPp = promptPayId.replace(/\D/g, '');
+  const safePp = VALID_PROMPTPAY_REGEX.test(cleanedPp) ? cleanedPp : '';
+  const qrTemplate = safePp ? generatePromptPayPayload(safePp) || '' : '';
+  try {
+    await updateDoc(doc(db, 'settings', 'public'), {
+      promptPayConfigured: safePp.length > 0,
+      promptPayQrTemplate: qrTemplate,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, 'settings/public');
   }
 }
 
@@ -906,7 +930,12 @@ export async function closeDayInDb(params: {
   kitchenOrderIds: string[];
   zeroCategorySales: CategorySale[];
   nextOrderNum: number;
-  publicConfig: { accountName: string; baseUrl: string; promptPayConfigured: boolean };
+  publicConfig: {
+    accountName: string;
+    baseUrl: string;
+    promptPayConfigured: boolean;
+    promptPayQrTemplate?: string;
+  };
   dayResetToken: string;
   nextBusinessDate: string;
 }): Promise<void> {
@@ -965,6 +994,10 @@ export async function closeDayInDb(params: {
         accountName: clampStr(publicConfig.accountName, 80) || 'พอใจ คาเฟ่',
         baseUrl: clampStr(publicConfig.baseUrl, 300),
         promptPayConfigured: Boolean(publicConfig.promptPayConfigured),
+        promptPayQrTemplate:
+          typeof publicConfig.promptPayQrTemplate === 'string'
+            ? clampStr(publicConfig.promptPayQrTemplate, 120)
+            : '',
         dayResetToken: sanitizeId(dayResetToken, `rst-${Date.now()}`).slice(0, 64),
         businessDate: /^\d{4}-\d{2}-\d{2}$/.test(nextBusinessDate) ? nextBusinessDate : getTodayDateKey(),
         updatedAt: serverTimestamp(),

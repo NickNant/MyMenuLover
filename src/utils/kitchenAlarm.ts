@@ -66,20 +66,32 @@ function playBellTone(ctx: AudioContext, startTime: number, freq: number, durati
   overtone.stop(startTime + duration + 0.02);
 }
 
+function playDoubleBell(ctx: AudioContext): void {
+  const now = ctx.currentTime;
+  playBellTone(ctx, now, 880, 0.42, 0.34);        // A5
+  playBellTone(ctx, now + 0.19, 1174.66, 0.65, 0.4); // D6
+}
+
 /**
  * Plays a distinct double restaurant chime ("ติ๊ง-ต่อง").
  */
 export function playKitchenChimeOnce(): void {
   const ctx = getOrCreateContext();
   if (!ctx) return;
-  if (ctx.state === 'suspended') {
-    void ctx.resume().catch(() => {});
+  if (ctx.state === 'running') {
+    playDoubleBell(ctx);
+    return;
   }
-  if (ctx.state !== 'running') return;
-
-  const now = ctx.currentTime;
-  playBellTone(ctx, now, 880, 0.42, 0.34);        // A5
-  playBellTone(ctx, now + 0.19, 1174.66, 0.65, 0.4); // D6
+  if (ctx.state === 'suspended') {
+    void ctx
+      .resume()
+      .then(() => {
+        if (ctx.state === 'running') {
+          playDoubleBell(ctx);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 /**

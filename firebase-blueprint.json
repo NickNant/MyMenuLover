@@ -356,6 +356,11 @@
         "promptPayConfigured": {
           "type": "boolean"
         },
+        "promptPayQrTemplate": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^(|00020101021[12]29[0-9A-Za-z]{20,80}6304[0-9A-Fa-f]{4})$"
+        },
         "dayResetToken": {
           "type": "string",
           "maxLength": 64,

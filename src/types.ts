@@ -103,6 +103,7 @@ export interface PromptPayConfig {
   promptPayId: string;
   accountName: string;
   baseUrl: string;
+  promptPayQrTemplate?: string;
   dayResetToken?: string;
   businessDate?: string;
 }

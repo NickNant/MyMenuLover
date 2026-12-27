@@ -25,6 +25,7 @@ import {
   fetchPaymentQrPayload,
   generatePromptPayPayload,
   parsePromptPayId,
+  withAmountPromptPayPayload,
 } from '../utils/promptpay';
 import { compressImageFile, uploadPaymentSlip } from '../utils/slipUpload';
 import { speakThaiPrompt, warmUpThaiVoice } from '../utils/voicePrompt';
@@ -117,9 +118,14 @@ export function OrderView({
     setSavedSlipLink(null);
     setBillSummaryOpen(false);
     setBillNote('');
+    setBillPayMethod('PromptPay QR');
+    setBillCashReceived('');
     setServerQrPayload(null);
     setBillServerQrPayload(null);
   }, [cartResetKey]);
+
+  const [billPayMethod, setBillPayMethod] = useState<'PromptPay QR' | 'เงินสด'>('PromptPay QR');
+  const [billCashReceived, setBillCashReceived] = useState('');
 
   const selectedDish = useMemo(
     () => (selectedDishId !== null ? menuItems.find((m) => m.id === selectedDishId) ?? null : null),
@@ -177,7 +183,15 @@ export function OrderView({
     if (!onRequestBill) return;
     setBillSubmitting(true);
     try {
-      await onRequestBill(billNote.trim());
+      const trimmedNote = billNote.trim();
+      const methodNote =
+        billPayMethod === 'เงินสด'
+          ? billCashReceived && Number(billCashReceived) > 0
+            ? `ชำระเงินสด (รับเงิน ${Number(billCashReceived).toLocaleString('en-US')} บาท)`
+            : 'ชำระเงินสด'
+          : 'ชำระ PromptPay QR';
+      const combinedNote = trimmedNote ? `${methodNote} · ${trimmedNote}` : methodNote;
+      await onRequestBill(combinedNote.slice(0, 200));
       setBillNote('');
     } finally {
       setBillSubmitting(false);
@@ -190,20 +204,26 @@ export function OrderView({
   );
 
   const localPromptPayPayload = useMemo(() => {
-    if (!parsedPromptPay) return null;
-    return generatePromptPayPayload(parsedPromptPay.digits, payableAmount);
-  }, [parsedPromptPay, payableAmount]);
+    if (parsedPromptPay) {
+      return generatePromptPayPayload(parsedPromptPay.digits, payableAmount);
+    }
+    return withAmountPromptPayPayload(promptPayConfig.promptPayQrTemplate, payableAmount);
+  }, [parsedPromptPay, promptPayConfig.promptPayQrTemplate, payableAmount]);
 
   const billLocalQrPayload = useMemo(() => {
-    if (!parsedPromptPay || tableExistingTotal <= 0) return null;
-    return generatePromptPayPayload(parsedPromptPay.digits, tableExistingTotal);
-  }, [parsedPromptPay, tableExistingTotal]);
+    if (tableExistingTotal <= 0) return null;
+    if (parsedPromptPay) {
+      return generatePromptPayPayload(parsedPromptPay.digits, tableExistingTotal);
+    }
+    return withAmountPromptPayPayload(promptPayConfig.promptPayQrTemplate, tableExistingTotal);
+  }, [parsedPromptPay, promptPayConfig.promptPayQrTemplate, tableExistingTotal]);
 
   const [serverQrPayload, setServerQrPayload] = useState<string | null>(null);
   const [billServerQrPayload, setBillServerQrPayload] = useState<string | null>(null);
   const [serverQrAccountName, setServerQrAccountName] = useState<string | null>(null);
   const [serverQrLoading, setServerQrLoading] = useState(false);
   const [billServerQrLoading, setBillServerQrLoading] = useState(false);
+  const [qrRetryTick, setQrRetryTick] = useState(0);
   const [savingBillImage, setSavingBillImage] = useState(false);
 
   const promptPayPayload = localPromptPayPayload ?? serverQrPayload;
@@ -235,7 +255,7 @@ export function OrderView({
     return () => {
       cancelled = true;
     };
-  }, [paymentModalOpen, localPromptPayPayload, payableAmount]);
+  }, [paymentModalOpen, localPromptPayPayload, payableAmount, qrRetryTick]);
 
   useEffect(() => {
     if (!billSummaryOpen || billLocalQrPayload || tableExistingTotal <= 0) {
@@ -261,7 +281,7 @@ export function OrderView({
     return () => {
       cancelled = true;
     };
-  }, [billSummaryOpen, billLocalQrPayload, tableExistingTotal]);
+  }, [billSummaryOpen, billLocalQrPayload, tableExistingTotal, qrRetryTick]);
 
   const handleSaveBillReceiptImage = async () => {
     if (!activeTable || activeTable.orders.length === 0 || savingBillImage) return;
@@ -809,19 +829,28 @@ export function OrderView({
                 </button>
               )}
             </div>
-            {!activeTable?.billRequested && tableExistingTotal > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setBillSummaryOpen(false);
-                  handleOpenPay();
-                }}
-                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-primary hover:bg-surface-low text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => setBillSummaryOpen(false)}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-outline-variant bg-surface-lowest text-primary hover:bg-surface-low text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>ชำระแล้ว? แตะเพื่อแนบสลิปโอนเงิน</span>
+                สั่งอาหารเพิ่ม
               </button>
-            )}
+              {!activeTable?.billRequested && tableExistingTotal > 0 && billPayMethod === 'PromptPay QR' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillSummaryOpen(false);
+                    handleOpenPay();
+                  }}
+                  className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-primary hover:bg-surface-low text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>ชำระแล้ว? แตะเพื่อแนบสลิปโอนเงิน</span>
+                </button>
+              )}
+            </div>
           </div>
         }
       >
@@ -883,50 +912,115 @@ export function OrderView({
             </span>
           </div>
 
-          {/* Inline Payment QR Code inside End Ordering Modal */}
+          {/* Payment Method Switch (matches Admin Close Table modal) */}
           {tableExistingTotal > 0 && (
-            <div className="rounded-xl border border-outline-variant/80 bg-surface-lowest overflow-hidden flex flex-col items-center">
-              <div className="w-full bg-primary text-on-primary py-2 px-3 text-center text-xs font-semibold">
-                Thai QR Payment · {displayAccountName}
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(['PromptPay QR', 'เงินสด'] as const).map((method) => (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setBillPayMethod(method)}
+                    className={`min-h-[40px] rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+                      billPayMethod === method
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-lowest text-on-surface border-outline-variant hover:bg-surface-low'
+                    }`}
+                  >
+                    {method}
+                  </button>
+                ))}
               </div>
-              <div className="p-4 flex flex-col items-center gap-2 text-center w-full">
-                {billServerQrLoading && !billQrPayload ? (
-                  <div className="py-8 flex flex-col items-center gap-2 text-on-surface-variant">
-                    <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden="true" />
-                    <p className="text-xs font-medium">กำลังสร้าง QR ชำระเงิน...</p>
+
+              {billPayMethod === 'PromptPay QR' ? (
+                <div className="rounded-xl border border-outline-variant/80 bg-surface-lowest overflow-hidden flex flex-col items-center">
+                  <div className="w-full bg-primary text-on-primary py-2 px-3 text-center text-xs font-semibold">
+                    Thai QR Payment · {displayAccountName}
                   </div>
-                ) : billQrPayload ? (
-                  <>
-                    <div className="p-2 rounded-lg bg-surface-lowest border border-outline-variant/70">
-                      <QrCodeSvg
-                        value={billQrPayload}
-                        size={184}
-                        fgColor="#000000"
-                        margin={3}
-                        errorCorrectionLevel="M"
-                        label={`QR ชำระเงิน ${activeTable?.name ?? ''}`}
-                      />
+                  <div className="p-4 flex flex-col items-center gap-2 text-center w-full">
+                    {billServerQrLoading && !billQrPayload ? (
+                      <div className="py-8 flex flex-col items-center gap-2 text-on-surface-variant">
+                        <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden="true" />
+                        <p className="text-xs font-medium">กำลังสร้าง QR ชำระเงิน...</p>
+                      </div>
+                    ) : billQrPayload ? (
+                      <>
+                        <div className="p-2 rounded-lg bg-surface-lowest border border-outline-variant/70">
+                          <QrCodeSvg
+                            value={billQrPayload}
+                            size={184}
+                            fgColor="#000000"
+                            margin={3}
+                            errorCorrectionLevel="M"
+                            label={`QR ชำระเงิน ${activeTable?.name ?? ''}`}
+                          />
+                        </div>
+                        <p className="text-xs text-on-surface-variant">
+                          ยอดชำระ{' '}
+                          <strong className="font-mono text-secondary tabular-nums">
+                            ฿{tableExistingTotal.toLocaleString('en-US', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </strong>
+                          {' · '}สแกนจ่ายได้ทุกธนาคาร
+                        </p>
+                      </>
+                    ) : (
+                      <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-3 flex flex-col items-start gap-2 text-xs text-left">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>
+                            QR ชำระเงินยังไม่พร้อมใช้งาน กรุณาติดต่อพนักงานเพื่อชำระเงินครับ
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setQrRetryTick((t) => t + 1)}
+                          className="ml-6 px-2.5 py-1 rounded-md border border-on-warning-container/30 bg-surface-lowest/80 text-on-surface text-xs font-semibold hover:bg-surface-lowest cursor-pointer"
+                        >
+                          ลองโหลด QR ใหม่
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-surface-low border border-outline-variant/65 p-3 flex flex-col gap-2">
+                  <label
+                    htmlFor="bill-cash-received-input"
+                    className="text-xs font-semibold text-on-surface"
+                  >
+                    รับเงินสดมา (บาท)
+                  </label>
+                  <input
+                    id="bill-cash-received-input"
+                    type="number"
+                    min={0}
+                    value={billCashReceived}
+                    onChange={(e) => setBillCashReceived(e.target.value)}
+                    placeholder={String(tableExistingTotal)}
+                    className="rounded-lg border border-outline-variant bg-surface-lowest px-3 py-2 font-mono text-sm text-on-surface tabular-nums focus:border-primary"
+                  />
+                  {billCashReceived !== '' && (
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-on-surface-variant">เงินทอน</span>
+                      <span
+                        className={`font-mono font-bold tabular-nums ${
+                          Number(billCashReceived) >= tableExistingTotal ? 'text-success' : 'text-error'
+                        }`}
+                      >
+                        {Number(billCashReceived) >= tableExistingTotal
+                          ? `฿${(Number(billCashReceived) - tableExistingTotal).toLocaleString('en-US')}`
+                          : `ขาดอีก ฿${(tableExistingTotal - Number(billCashReceived)).toLocaleString('en-US')}`}
+                      </span>
                     </div>
-                    <p className="text-xs text-on-surface-variant">
-                      ยอดชำระ{' '}
-                      <strong className="font-mono text-secondary tabular-nums">
-                        ฿{tableExistingTotal.toLocaleString('en-US', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </strong>
-                      {' · '}สแกนจ่ายได้ทุกธนาคาร
-                    </p>
-                  </>
-                ) : (
-                  <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-3 flex items-start gap-2 text-xs text-left">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>
-                      QR ชำระเงินยังไม่พร้อมใช้งาน กรุณาติดต่อพนักงานเพื่อชำระเงินครับ
-                    </span>
-                  </div>
-                )}
-              </div>
+                  )}
+                  <p className="text-[11px] text-on-surface-variant pt-0.5">
+                    กดปุ่ม “เรียกพนักงาน” เพื่อให้พนักงานมาเก็บเงินสดที่โต๊ะครับ
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1031,16 +1125,25 @@ export function OrderView({
               )}
             </>
           ) : (
-            <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-4 flex items-start gap-2.5 text-sm">
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <p className="font-semibold">QR ชำระเงินยังไม่พร้อมใช้งาน</p>
-                <p className="text-xs mt-1 opacity-90 leading-relaxed">
-                  {isCustomerMode
-                    ? 'กรุณาติดต่อพนักงานเพื่อชำระเงินครับ'
-                    : 'กรุณาติดต่อพนักงานเพื่อชำระเงิน หรือแจ้งทางร้านเปิดตั้งค่าพร้อมเพย์ในหน้าแอดมิน'}
-                </p>
+            <div className="w-full rounded-lg bg-warning-container text-on-warning-container p-4 flex flex-col items-start gap-2.5 text-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">QR ชำระเงินยังไม่พร้อมใช้งาน</p>
+                  <p className="text-xs mt-1 opacity-90 leading-relaxed">
+                    {isCustomerMode
+                      ? 'กรุณาติดต่อพนักงานเพื่อชำระเงินครับ'
+                      : 'กรุณาติดต่อพนักงานเพื่อชำระเงิน หรือแจ้งทางร้านเปิดตั้งค่าพร้อมเพย์ในหน้าแอดมิน'}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setQrRetryTick((t) => t + 1)}
+                className="ml-7 px-3 py-1.5 rounded-md border border-on-warning-container/30 bg-surface-lowest/80 text-on-surface text-xs font-semibold hover:bg-surface-lowest cursor-pointer"
+              >
+                ลองโหลด QR ใหม่
+              </button>
             </div>
           )}
 
